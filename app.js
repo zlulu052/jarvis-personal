@@ -12,6 +12,11 @@ const escapeHTML=s=>String(s??'').replace(/[&<>'"]/g,m=>({'&':'&amp;','<':'&lt;'
 let db;
 let state={profile:{},entries:[],plans:[],summaries:[],tags:[],feedback:[],spaces:[],conversations:[],topics:[],insightReports:[],actionExperiments:[],pending:null};
 let activeRecordTag='all';
+let recordCategory='all';
+let recordMonth=null; // null = use latest recorded month on first launch; 'all' = all months
+let recordPage=1;
+let recordSelectedId=null;
+let recordPageSize=6;
 let editingEntryId=null;
 let currentPage='dashboard';
 let quickSelectedTagIds=new Set();
@@ -304,14 +309,14 @@ function renderRecordDetail(e){
  const date=new Date(e.createdAt);
  const replies=(e.followups||[]);
  const history=replies.length?`<section class="record-followups"><div class="record-followup-heading">补充回答 · 共 ${replies.length} 次</div>${replies.map((f,i)=>`<article class="record-followup-item"><div class="record-followup-time">第 ${i+1} 次补充 ${f.time?`· ${escapeHTML(new Date(f.time).toLocaleString())}`:''}</div>${(f.questions||[]).length?`<div class="record-followup-questions">${(f.questions||[]).map(q=>`<p><strong>Jarvis 追问：</strong>${escapeHTML(q.question||q)}</p>`).join('')}</div>`:''}<div class="record-followup-answer">${escapeHTML(f.text||f.answer||'')}</div></article>`).join('')}</section>`:'<div class="muted-copy record-followup-empty">还没有补充回答。</div>';
- return `<div class="eyebrow">原始记录 · 完整时间线</div><h2 class="analysis-title">${escapeHTML(e.title||'记录详情')}</h2><div class="record-detail-meta">${date.toLocaleString()}${e.updatedAt&&e.updatedAt!==e.createdAt?` · 最近编辑 ${new Date(e.updatedAt).toLocaleString()}`:''}</div><div class="record-detail-original" id="recordDetailOriginal">${escapeHTML(e.text)}</div>${e.structured?renderStructuredDetail(e):''}${history}${e.attachments?.length?`<div class="record-detail-images">${e.attachments.filter(a=>a.dataUrl).map(a=>`<img class="record-detail-image" src="${a.dataUrl}" alt="记录图片">`).join('')}</div>`:''}<div class="record-tags">${renderTagChips(e.tagIds)}</div>${metricPills(e.metrics,e.metricMeta)?`<div class="metric-pills">${metricPills(e.metrics,e.metricMeta)}</div>`:''}${e.analysisStale?`<div class="record-edit-warning">原文在 AI 分析之后被修改过，现有分析可能基于旧内容。</div>`:''}<div class="record-actions">${e.structured?`<button class="primary-btn small-btn edit-life-record" data-id="${e.id}">编辑${e.structured.kind==='sleep'?'睡眠':e.structured.kind==='nap'?'午睡':'餐食'}数据</button>`:`<button class="primary-btn small-btn edit-record-text" data-id="${e.id}">编辑原文</button>`}${e.status==='analyzed'?`<button class="secondary-btn small-btn view-analysis" data-id="${e.id}">查看 AI 分析</button>`:''}<button class="secondary-btn small-btn copy-record-text" data-id="${e.id}">复制全部内容</button>${e.status==='pending'?`<button class="secondary-btn small-btn continue-pending" data-id="${e.id}">继续补充</button>`:''}</div>`;
+ return `<div class="eyebrow">原始记录 · 完整时间线</div><h2 class="analysis-title">${escapeHTML(e.title||'记录详情')}</h2><div class="record-detail-meta">${date.toLocaleString()}${e.updatedAt&&e.updatedAt!==e.createdAt?` · 最近编辑 ${new Date(e.updatedAt).toLocaleString()}`:''}</div><div class="record-detail-original" id="recordDetailOriginal">${escapeHTML(e.text)}</div>${e.structured?renderStructuredDetail(e):''}${history}${e.attachments?.length?`<div class="record-detail-images">${e.attachments.filter(a=>a.dataUrl).map(a=>`<img class="record-detail-image" src="${a.dataUrl}" alt="记录图片">`).join('')}</div>`:''}<div class="record-tags">${renderTagChips(e.tagIds)}</div>${metricPills(e.metrics,e.metricMeta)?`<div class="metric-pills">${metricPills(e.metrics,e.metricMeta)}</div>`:''}${e.analysisStale?`<div class="record-edit-warning">原文在 AI 分析之后被修改过，现有分析可能基于旧内容。</div>`:''}<div class="record-actions">${e.structured?`<button class="primary-btn small-btn edit-life-record" data-id="${e.id}">编辑${e.structured.kind==='sleep'?'睡眠':e.structured.kind==='nap'?'午睡':'餐食'}数据</button>`:`<button class="primary-btn small-btn edit-record-text" data-id="${e.id}">编辑原文</button>`}${e.status==='analyzed'?`<button class="secondary-btn small-btn view-analysis" data-id="${e.id}">查看 AI 分析</button>`:''}<button class="secondary-btn small-btn copy-record-text" data-id="${e.id}">复制全部内容</button><button class="secondary-btn small-btn delete-record-detail" data-id="${e.id}">删除</button>${e.status==='pending'?`<button class="secondary-btn small-btn continue-pending" data-id="${e.id}">继续补充</button>`:''}</div>`;
 }
 function openRecordDetail(id){const e=state.entries.find(x=>x.id===id);if(!e)return;$('#recordDetailModalBody').innerHTML=renderRecordDetail(e);bindRecordDetailActions();openModal('recordDetailModal')}
-function bindRecordDetailActions(){const root=$('#recordDetailModalBody');if(!root)return;root.querySelectorAll('.view-analysis').forEach(b=>b.onclick=()=>{closeModal('recordDetailModal');openAnalysis(b.dataset.id)});root.querySelectorAll('.copy-record-text').forEach(b=>b.onclick=async()=>{const e=state.entries.find(x=>x.id===b.dataset.id);if(!e)return;try{await navigator.clipboard.writeText(completeRecordText(e));b.textContent='已复制 ✓';setTimeout(()=>b.textContent='复制全部内容',1200)}catch{alert('复制失败，请长按原文手动复制。')}});root.querySelectorAll('.edit-record-text').forEach(b=>b.onclick=()=>startRecordTextEdit(b.dataset.id));root.querySelectorAll('.edit-life-record').forEach(b=>b.onclick=()=>{closeModal('recordDetailModal');openLifeRecordById(b.dataset.id)});root.querySelectorAll('.continue-pending').forEach(b=>b.onclick=()=>{closeModal('recordDetailModal');openPendingModal()})}
+function bindRecordDetailActions(){const root=$('#recordDetailModalBody');if(!root)return;root.querySelectorAll('.view-analysis').forEach(b=>b.onclick=()=>{closeModal('recordDetailModal');openAnalysis(b.dataset.id)});root.querySelectorAll('.copy-record-text').forEach(b=>b.onclick=async()=>{const e=state.entries.find(x=>x.id===b.dataset.id);if(!e)return;try{await navigator.clipboard.writeText(completeRecordText(e));b.textContent='已复制 ✓';setTimeout(()=>b.textContent='复制全部内容',1200)}catch{alert('复制失败，请长按原文手动复制。')}});root.querySelectorAll('.edit-record-text').forEach(b=>b.onclick=()=>startRecordTextEdit(b.dataset.id));root.querySelectorAll('.edit-life-record').forEach(b=>b.onclick=()=>{closeModal('recordDetailModal');openLifeRecordById(b.dataset.id)});root.querySelectorAll('.continue-pending').forEach(b=>b.onclick=()=>{closeModal('recordDetailModal');openPendingModal()});root.querySelectorAll('.delete-record-detail').forEach(b=>b.onclick=async()=>{if(await deleteEntry(b.dataset.id))closeModal('recordDetailModal')})}
 function startRecordTextEdit(id){const e=state.entries.find(x=>x.id===id);if(!e)return;$('#recordDetailModalBody').innerHTML=`<div class="eyebrow">编辑原始记录</div><h2 class="analysis-title">修改原文</h2><p class="muted-copy">这里保存的是你最初输入的完整内容。修改后不会自动覆盖已有 AI 分析。</p><textarea id="recordDetailEditText" class="tall record-edit-textarea">${escapeHTML(e.text)}</textarea><div class="modal-actions"><button class="secondary-btn cancel-record-edit" type="button">取消</button><button class="primary-btn save-record-edit" data-id="${e.id}" type="button">保存修改</button></div><div class="status-line" id="recordDetailEditStatus"></div>`;$('#recordDetailModalBody .cancel-record-edit').onclick=()=>openRecordDetail(id);$('#recordDetailModalBody .save-record-edit').onclick=()=>saveRecordTextEdit(id)}
 async function saveRecordTextEdit(id){const e=state.entries.find(x=>x.id===id);if(!e)return;const text=$('#recordDetailEditText')?.value.trim()||'';if(!text){setStatus('#recordDetailEditStatus','原始记录不能为空。','error');return}if(text===e.text){openRecordDetail(id);return}e.text=text;e.analysisStale=Boolean(e.analysis||e.analysisRaw);await saveEntry(e);renderAll();openRecordDetail(id)}
 
-async function deleteEntry(id){if(!confirm('删除这条记录？这个操作会从手机本地数据库中删除。'))return;await dbDelete('entries',id);state.entries=state.entries.filter(e=>e.id!==id);if(state.pending?.entryId===id)await setPending(null);renderAll();}
+async function deleteEntry(id){if(!confirm('删除这条记录？这个操作会从手机本地数据库中删除。'))return false;await dbDelete('entries',id);state.entries=state.entries.filter(e=>e.id!==id);if(recordSelectedId===id)recordSelectedId=null;if(state.pending?.entryId===id)await setPending(null);renderAll();return true;}
 
 function openTagEditor(id){editingEntryId=id;tagCreateContext='edit';const e=state.entries.find(x=>x.id===id);if(!e)return;$('#tagEditChoices').innerHTML=state.tags.map(t=>`<label class="tag-choice"><input type="checkbox" value="${t.id}" ${(e.tagIds||[]).includes(t.id)?'checked':''}><span style="border-color:${t.color}44">${escapeHTML(t.name)}</span></label>`).join('');openModal('tagEditModal')}
 async function saveEditedTags(){
@@ -334,13 +339,122 @@ async function createTag(){
 async function renameTag(id){const t=tagById(id);if(!t)return;const name=prompt('新的标签名称：',t.name);if(!name||name.trim()===t.name)return;if(state.tags.some(x=>x.id!==id&&x.name===name.trim())){alert('已有同名标签');return}t.name=name.trim();await dbPut('tags',t);renderAll()}
 async function deleteTag(id){const t=tagById(id);if(!t)return;const msg=t.system?`删除内置标签“${t.name}”？现有记录不会删除，但该标签会从分类系统中移除。`:`删除标签“${t.name}”？现有记录不会删除。`;if(!confirm(msg))return;await dbDelete('tags',id);state.tags=state.tags.filter(x=>x.id!==id);for(const e of state.entries){if((e.tagIds||[]).includes(id)){e.tagIds=e.tagIds.filter(x=>x!==id);await dbPut('entries',e)}}for(const sp of state.spaces||[]){if((sp.tagIds||[]).includes(id)){sp.tagIds=sp.tagIds.filter(x=>x!==id);await dbPut('spaces',sp)}}if(activeRecordTag===id)activeRecordTag='all';renderAll()}
 
-function filteredEntries(){
- let arr=[...state.entries].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));const q=$('#recordSearch')?.value.trim().toLowerCase()||'',range=$('#recordRange')?.value||'all',status=$('#recordStatus')?.value||'all';
- if(range!=='all'){const d=Number(range);arr=arr.filter(e=>(Date.now()-new Date(e.createdAt))/86400000<=d)}if(status!=='all')arr=arr.filter(e=>status==='analyzed'?e.status==='analyzed':status==='pending'?e.status==='pending':e.status==='note');if(activeRecordTag!=='all')arr=arr.filter(e=>(e.tagIds||[]).includes(activeRecordTag));if(q)arr=arr.filter(e=>`${e.text} ${followupText(e)} ${e.title} ${analysisSummary(e)} ${(e.tagIds||[]).map(tagName).join(' ')}`.toLowerCase().includes(q));return arr;
+function recordKind(e){const k=e.structured?.kind;return k==='meal'?'meal':(k==='sleep'||k==='nap')?'sleep':'journal'}
+function recordDay(e){const s=e.eventDate||e.structured?.day;return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s:dateKey(e.createdAt)}
+function recordMonthKey(day){return day.slice(0,7)}
+function changeRecordMonth(delta){
+ const base=recordMonth==='all'?localDay().slice(0,7):recordMonth;
+ const parts=(base||localDay().slice(0,7)).split('-').map(Number);
+ const d=new Date(parts[0],parts[1]-1+delta,1);
+ recordMonth=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+ recordPage=1;recordSelectedId=null;renderRecords();
 }
-function renderRecordTagFilters(){const counts=tagCounts(state.entries);$('#recordTagFilters').innerHTML=`<span class="tag-chip filter ${activeRecordTag==='all'?'active':''}" data-tag="all">全部</span>`+state.tags.filter(t=>counts[t.id]).sort((a,b)=>(counts[b.id]||0)-(counts[a.id]||0)).map(t=>`<span class="tag-chip filter ${activeRecordTag===t.id?'active':''}" data-tag="${t.id}" style="--tag-color:${t.color}">${escapeHTML(t.name)} ${counts[t.id]}</span>`).join('');$$('#recordTagFilters .filter').forEach(x=>x.onclick=()=>{activeRecordTag=x.dataset.tag;renderRecords()})}
-function renderRecords(){if(!$('#recordList'))return;renderLifestyleOverview();renderRecordTagFilters();const arr=filteredEntries();$('#recordList').innerHTML=arr.map(e=>renderTimelineCard(e,true)).join('');$('#recordEmpty').classList.toggle('hidden',arr.length>0);bindRecordActions($('#recordList'))}
-
+function filteredEntries(){
+ let arr=[...state.entries];
+ const q=$('#recordSearch')?.value.trim().toLowerCase()||'';
+ const status=$('#recordStatus')?.value||'all';
+ if(recordMonth&&recordMonth!=='all')arr=arr.filter(e=>recordMonthKey(recordDay(e))===recordMonth);
+ if(recordCategory!=='all')arr=arr.filter(e=>recordKind(e)===recordCategory);
+ if(status!=='all')arr=arr.filter(e=>e.status===status);
+ if(activeRecordTag!=='all')arr=arr.filter(e=>(e.tagIds||[]).includes(activeRecordTag));
+ if(q)arr=arr.filter(e=>`${e.text||''} ${followupText(e)} ${e.title||''} ${analysisSummary(e)} ${(e.tagIds||[]).map(tagName).join(' ')}`.toLowerCase().includes(q));
+ return arr.sort((a,b)=>recordDay(b).localeCompare(recordDay(a))||new Date(b.createdAt)-new Date(a.createdAt));
+}
+function renderRecordTagFilters(){
+ const box=$('#recordTagFilters');if(!box)return;
+ const counts=tagCounts(state.entries);
+ box.innerHTML=`<button type="button" class="record-tag-chip ${activeRecordTag==='all'?'active':''}" data-tag="all">全部标签</button>`+
+  state.tags.filter(t=>counts[t.id]).sort((a,b)=>(counts[b.id]||0)-(counts[a.id]||0)).map(t=>`<button type="button" class="record-tag-chip ${activeRecordTag===t.id?'active':''}" data-tag="${escapeHTML(t.id)}">${escapeHTML(t.name)} <small>${counts[t.id]}</small></button>`).join('');
+ box.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{activeRecordTag=b.dataset.tag;recordPage=1;recordSelectedId=null;renderRecords()});
+}
+function recordTypeInfo(e){
+ const kind=recordKind(e);
+ if(kind==='meal')return {symbol:'◉',name:({'breakfast':'早餐','lunch':'午餐','dinner':'晚餐','snack':'加餐'})[e.structured?.mealType]||'饮食',theme:'meal'};
+ if(kind==='sleep')return {symbol:e.structured?.kind==='nap'?'☀':'☾',name:e.structured?.kind==='nap'?'午睡':'睡眠',theme:'sleep'};
+ return {symbol:'✎',name:'日常',theme:'journal'};
+}
+function recordShortSummary(e){
+ if(recordKind(e)==='meal'){
+   const kcal=e.metrics?.calories_kcal;
+   return [e.structured?.description||e.text||'',Number.isFinite(Number(kcal))&&kcal!==null&&kcal!==undefined?`${Math.round(Number(kcal))} kcal`:''].filter(Boolean).join(' · ');
+ }
+ if(recordKind(e)==='sleep'){
+   const hours=e.structured?.nightHours;
+   const nap=e.structured?.napMinutes;
+   return [Number.isFinite(Number(hours))&&hours!==null&&hours!==undefined?`夜间 ${hours} 小时`:'',nap!==null&&nap!==undefined?`午睡 ${nap} 分钟`:'',e.structured?.kind==='nap'?'午睡速记':''].filter(Boolean).join(' · ')||e.text||'';
+ }
+ return e.text||'';
+}
+function recordStatusName(e){return e.status==='pending'?'待补充':e.status==='analyzed'?'已分析':e.status==='processing'?'分析中':'已记录'}
+function renderCompactRecord(e){
+ const info=recordTypeInfo(e);const day=recordDay(e);const short=recordShortSummary(e).replace(/\s+/g,' ').slice(0,110);
+ const title=(e.title||e.text||'未命名记录').trim();
+ return `<button type="button" class="record-compact-row ${recordSelectedId===e.id?'selected':''}" data-record-id="${escapeHTML(e.id)}" aria-label="查看${escapeHTML(title)}详情" aria-pressed="${recordSelectedId===e.id?'true':'false'}">
+  <span class="record-row-date"><b>${escapeHTML(day.slice(8))}</b><small>${escapeHTML(day.slice(5,7))}月</small></span>
+  <span class="record-row-type ${info.theme}" aria-hidden="true">${info.symbol}</span>
+  <span class="record-row-content"><span class="record-row-title">${escapeHTML(title)}</span><span class="record-row-summary">${escapeHTML(short)}</span></span>
+  <span class="record-row-right"><small>${info.name}</small><span>›</span></span>
+ </button>`;
+}
+function renderRecordPreview(){
+ const host=$('#recordPreview');if(!host)return;
+ const e=state.entries.find(x=>x.id===recordSelectedId);
+ if(!e){host.innerHTML='<div class="record-preview-placeholder"><span>▧</span><strong>点选一条记录</strong><p>在右侧查看摘要、标签和操作。<br>手机端点击条目直接打开详情。</p></div>';return}
+ const info=recordTypeInfo(e);const preview=recordShortSummary(e).slice(0,550);
+ host.innerHTML=`<div class="record-preview-top"><div class="record-preview-type ${info.theme}">${info.symbol} ${info.name}</div><small>${escapeHTML(recordDay(e))}</small></div>
+  <h2 class="record-preview-title">${escapeHTML(e.title||'记录详情')}</h2>
+  <p class="record-preview-text">${escapeHTML(preview)}</p>
+  ${e.attachments?.[0]?.dataUrl?`<img class="record-preview-image" src="${e.attachments[0].dataUrl}" alt="记录配图">`:''}
+  <div class="record-preview-tags">${renderTagChips(e.tagIds)}</div>
+  <div class="record-preview-status">${escapeHTML(recordStatusName(e))} · ${escapeHTML(new Date(e.createdAt).toLocaleString('zh-CN'))}</div>
+  <div class="record-preview-actions">
+   <button class="primary-btn" type="button" id="recordPreviewOpen">查看全文 / 编辑</button>
+   ${e.status==='analyzed'?'<button type="button" class="secondary-btn" id="recordPreviewAnalysis">查看分析</button>':''}
+   <button type="button" class="secondary-btn" id="recordPreviewTags">修改标签</button>
+   <button type="button" class="secondary-btn record-preview-delete" id="recordPreviewDelete">删除记录</button>
+  </div>`;
+ host.querySelector('#recordPreviewOpen').onclick=()=>openRecordDetail(e.id);
+ host.querySelector('#recordPreviewAnalysis')?.addEventListener('click',()=>openAnalysis(e.id));
+ host.querySelector('#recordPreviewTags').onclick=()=>openTagEditor(e.id);
+ host.querySelector('#recordPreviewDelete').onclick=()=>deleteEntry(e.id);
+}
+function renderRecords(){
+ if(!$('#recordList'))return;
+ // First view follows the latest month that actually contains data, otherwise today.
+ if(recordMonth===null){const months=[...new Set(state.entries.map(e=>recordMonthKey(recordDay(e))))].sort();const current=localDay().slice(0,7);recordMonth=months.includes(current)?current:(months[months.length-1]||current)}
+ const q=$('#recordSearch')?.value.trim()||'';
+ const monthly=recordMonth==='all'?state.entries:state.entries.filter(e=>recordMonthKey(recordDay(e))===recordMonth);
+ for(const kind of ['all','journal','sleep','meal']){
+  const count=kind==='all'?monthly.length:monthly.filter(e=>recordKind(e)===kind).length;
+  const label=$(`[data-record-count="${kind}"]`);if(label)label.textContent=count;
+ }
+ $$('#recordCategoryTabs [data-record-kind]').forEach(b=>{
+  const active=b.dataset.recordKind===recordCategory;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));
+ });
+ $('#recordMonthLabel').textContent=recordMonth==='all'?'全部日期':recordMonth.replace('-','年')+'月';
+ $('#recordAllMonths').classList.toggle('active',recordMonth==='all');
+ $('#recordThisMonth').classList.toggle('active',recordMonth===localDay().slice(0,7));
+ renderRecordTagFilters();
+ const arr=filteredEntries();
+ const pageSize=window.innerWidth<=820?5:8;
+ recordPageSize=pageSize;
+ const pages=Math.max(1,Math.ceil(arr.length/pageSize));recordPage=Math.max(1,Math.min(recordPage,pages));
+ const visible=arr.slice((recordPage-1)*pageSize,recordPage*pageSize);
+ if(!visible.some(e=>e.id===recordSelectedId))recordSelectedId=visible[0]?.id||null;
+ $('#recordList').innerHTML=visible.map(renderCompactRecord).join('');
+ $('#recordEmpty').classList.toggle('hidden',arr.length>0);
+ $('#recordResultLabel').textContent=({'all':'全部记录','journal':'日常记录','sleep':'睡眠记录','meal':'饮食记录'})[recordCategory];
+ $('#recordResultCount').textContent=`${q?'搜索 · ':''}共 ${arr.length} 条`;
+ $('#recordPager').classList.toggle('hidden',arr.length===0||pages<=1);
+ $('#recordPageInfo').textContent=`${recordPage} / ${pages}`;
+ $('#recordPrevPage').disabled=recordPage<=1;$('#recordNextPage').disabled=recordPage>=pages;
+ $('#recordList').querySelectorAll('[data-record-id]').forEach(b=>b.onclick=()=>{
+  recordSelectedId=b.dataset.recordId;
+  if(window.innerWidth<=820){openRecordDetail(recordSelectedId)}
+  else {renderRecords()}
+ });
+ renderRecordPreview();
+}
 function tagCounts(entries){const c={};for(const e of entries)for(const id of e.tagIds||[])c[id]=(c[id]||0)+1;return c}
 function dateKey(d){const x=new Date(d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`}
 function streakDays(){const days=[...new Set(state.entries.map(e=>dateKey(e.createdAt)))].sort().reverse();if(!days.length)return 0;let streak=0,cur=new Date();cur.setHours(0,0,0,0);for(let i=0;i<400;i++){const k=dateKey(cur);if(days.includes(k)){streak++;cur.setDate(cur.getDate()-1)}else if(i===0){cur.setDate(cur.getDate()-1)}else break}return streak}
@@ -850,11 +964,20 @@ function bindEvents(){
  $('#askImageBtn').onclick=()=>$('#askImageInput').click();$('#askImageInput').onchange=e=>chooseImage('ask',e.target.files[0]);$('#askSendBtn').onclick=askJarvis;$('#newSpaceBtn').onclick=createSpace;$('#clearAskBtn').onclick=clearAsk;$('#askNewTopicBtn').onclick=startNewTopic;$('#askJumpCompose').onclick=()=>{$('#askComposeBox').scrollIntoView({behavior:'smooth',block:'center'});$('#askText').focus()}; ['#askPrivateContext','#askOtherTopics'].forEach(id=>{$(id).onchange=renderAsk});$('#askText').addEventListener('input',()=>{$('#askEvidencePreview').textContent='发送提问时，将按问题匹配相关历史（最多52条原文），并汇总其他可用记录。'});
  $('#quickNewTagBtn').onclick=()=>openCreateTag('quick');$('#modalNewTagBtn').onclick=()=>openCreateTag('modal');
  $('#submitPendingBtn').onclick=submitPending;$('#saveEntryTagsBtn').onclick=saveEditedTags;$('#newTagBtn').onclick=()=>openCreateTag('settings');$('#tagEditNewTagBtn').onclick=()=>openCreateTag('edit');$('#createTagBtn').onclick=createTag;
- $('#recordSearch').oninput=renderRecords;$('#recordRange').onchange=renderRecords;$('#recordStatus').onchange=renderRecords;
+ $$('#recordCategoryTabs [data-record-kind]').forEach(b=>b.onclick=()=>{recordCategory=b.dataset.recordKind;recordPage=1;recordSelectedId=null;renderRecords()});
+ $('#recordSearch').oninput=()=>{if($('#recordSearch').value.trim())recordMonth='all';recordPage=1;recordSelectedId=null;renderRecords()};
+ $('#recordStatus').onchange=()=>{recordPage=1;recordSelectedId=null;renderRecords()};
+ $('#recordPrevMonth').onclick=()=>changeRecordMonth(-1);
+ $('#recordNextMonth').onclick=()=>changeRecordMonth(1);
+ $('#recordAllMonths').onclick=()=>{recordMonth='all';recordPage=1;recordSelectedId=null;renderRecords()};
+ $('#recordThisMonth').onclick=()=>{recordMonth=localDay().slice(0,7);recordPage=1;recordSelectedId=null;renderRecords()};
+ $('#recordEmptyShowAll').onclick=()=>{recordCategory='all';recordMonth='all';recordPage=1;recordSelectedId=null;activeRecordTag='all';$('#recordSearch').value='';$('#recordStatus').value='all';renderRecords()};
+ $('#recordPrevPage').onclick=()=>{recordPage-=1;recordSelectedId=null;renderRecords()};
+ $('#recordNextPage').onclick=()=>{recordPage+=1;recordSelectedId=null;renderRecords()};
  $('#dashboardMetricSelect').onchange=renderDashboard;$('#insightMetricSelect').onchange=renderInsights;$('#insightRange').onchange=renderInsights;$('#aiInsightBtn').onclick=aiInsights;$$('input[name="insightMode"]').forEach(x=>x.onchange=syncInsightMode);$('#insightIncludeSensitive').onchange=()=>{renderInsights();syncInsightMode()};$('#insightFocusTag').onchange=renderInsightScanPreview;
  $('#openPlanCreateBtn').onclick=()=>openModal('planCreateModal');$('#createPlanBtn').onclick=createPlan;
  $('#saveProfileBtn').onclick=saveProfile;$('#exportBtn').onclick=exportData;$('#importBtn').onclick=()=>$('#importFile').click();$('#importFile').onchange=async e=>{try{if(e.target.files[0])await importData(e.target.files[0])}catch(err){setStatus('#backupStatus',err.message,'error')}};$('#createSnapshotBtn').onclick=()=>createSnapshot(false);$('#restoreSnapshotBtn').onclick=restoreSnapshot;$$('.memory-summary-btn').forEach(b=>b.onclick=()=>updateSummary(Number(b.dataset.days)));
- window.addEventListener('resize',()=>{if(currentPage==='dashboard')renderDashboard();if(currentPage==='insights')renderInsights()});
+ window.addEventListener('resize',()=>{if(currentPage==='dashboard')renderDashboard();if(currentPage==='insights')renderInsights();if(currentPage==='records')renderRecords()});
 }
 
 async function init(){

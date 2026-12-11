@@ -12,7 +12,7 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('jarvis-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/themes.css">
-<title>Jarvis 5.3.2 · 全新皮肤</title>
+<title>Jarvis 5.3.3 · 记录工作台</title>
 </head>
 <body>
 <div class="app-shell">
@@ -20,7 +20,7 @@
     <div class="brand-wrap">
       <div class="brand-orb" aria-hidden="true"></div>
       <div>
-        <div class="brand">JARVIS <span class="version">5.3.2</span></div>
+        <div class="brand">JARVIS <span class="version">5.3.3</span></div>
         <div class="subtitle">PERSONAL GROWTH SYSTEM</div>
       </div>
     </div>
@@ -136,42 +136,53 @@
     </section>
 
     <section class="page" id="page-records">
-      <div class="page-head">
-        <div><div class="eyebrow">PERSONAL LOG</div><h1>记录</h1><p>这里专门查看、筛选、编辑历史记录。日常新增记录尽量放到首页完成。</p></div>
-        <button class="primary-btn small-btn" id="newRecordBtn">＋ 新记录</button>
+      <div class="page-head record-page-head">
+        <div><div class="eyebrow">MY LIFE · LIBRARY</div><h1>我的记录</h1><p>按类型和月份快速定位，点开才看详细内容。</p></div>
+        <button class="primary-btn small-btn" id="newRecordBtn" type="button">＋ 记一笔</button>
       </div>
-      <div class="lifestyle-entry-row">
-        <button class="lifestyle-launch" id="openSleepFromRecords" type="button"><span>☾</span><b>记录睡眠</b><small>入睡 · 起床 · 午睡 · 醒后状态</small></button>
-        <button class="lifestyle-launch" id="openMealFromRecords" type="button"><span>◉</span><b>记录饮食</b><small>拍照识别 · 热量 · 蛋白质</small></button>
-        <button class="lifestyle-launch life-nap-entry" id="openNapFromRecords" type="button"><span>☀</span><b>记录午睡</b><small>选时长即保存 · 自动关联当天</small></button>
-      </div>
-      <details class="card fold-card lifestyle-overview" id="lifeOverviewFold">
-        <summary class="fold-summary"><div><div class="eyebrow">DAILY LIFE</div><h2>每日生活数据</h2><p>睡眠、饮食等固定记录集中放在这里，需要时再展开看细节。</p></div><span class="fold-indicator">展开</span></summary>
-        <div class="fold-body">
-          <div class="life-overview-grid" id="lifestyleOverview"></div>
-          <div class="life-recent-grid"><div><h3>最近睡眠</h3><div id="recentSleepLogs"></div></div><div><h3>最近饮食</h3><div id="recentMealLogs"></div></div></div>
+      <div class="record-workspace card">
+        <div id="recordCategoryTabs" class="record-category-tabs" role="tablist" aria-label="记录分类">
+          <button type="button" class="record-category-tab active" data-record-kind="all" role="tab" aria-selected="true">全部 <span data-record-count="all">0</span></button>
+          <button type="button" class="record-category-tab" data-record-kind="journal" role="tab" aria-selected="false">日常 <span data-record-count="journal">0</span></button>
+          <button type="button" class="record-category-tab" data-record-kind="sleep" role="tab" aria-selected="false">睡眠 <span data-record-count="sleep">0</span></button>
+          <button type="button" class="record-category-tab" data-record-kind="meal" role="tab" aria-selected="false">饮食 <span data-record-count="meal">0</span></button>
         </div>
-      </details>
-      <div class="card filter-card">
-        <input id="recordSearch" class="search-input" placeholder="搜索记录、分析内容……">
-        <div class="filter-row">
-          <select id="recordRange" class="mini-select">
-            <option value="all">全部时间</option>
-            <option value="7">最近7天</option>
-            <option value="30">最近30天</option>
-            <option value="90">最近90天</option>
-          </select>
-          <select id="recordStatus" class="mini-select">
-            <option value="all">全部状态</option>
-            <option value="analyzed">已分析</option>
-            <option value="pending">待补充</option>
-            <option value="note">仅记录</option>
-          </select>
+        <div class="record-quick-toolbar">
+          <div class="record-month-navigation" aria-label="按月浏览记录">
+            <button type="button" class="record-month-arrow" id="recordPrevMonth" aria-label="上一个月">‹</button>
+            <strong id="recordMonthLabel" aria-live="polite">本月</strong>
+            <button type="button" class="record-month-arrow" id="recordNextMonth" aria-label="下一个月">›</button>
+            <button type="button" class="record-all-months" id="recordAllMonths">全部日期</button>
+            <button type="button" class="record-this-month" id="recordThisMonth">本月</button>
+          </div>
+          <div class="record-search-and-filter">
+            <label class="record-search-box" aria-label="搜索记录"><span aria-hidden="true">⌕</span><input id="recordSearch" type="search" placeholder="搜索全部记录…" autocomplete="off"></label>
+            <details class="record-advanced-filters" id="recordMoreFilters"><summary>筛选</summary>
+              <div class="record-advanced-body">
+                <label>记录状态<select id="recordStatus" class="mini-select"><option value="all">全部状态</option><option value="analyzed">已分析</option><option value="pending">待补充</option><option value="note">仅记录</option></select></label>
+                <div class="record-advanced-title">按标签筛选</div><div class="tag-filter-scroll" id="recordTagFilters"></div>
+              </div>
+            </details>
+          </div>
         </div>
-        <div class="tag-filter-scroll" id="recordTagFilters"></div>
+        <div class="record-browser">
+          <div class="record-browser-column">
+            <div class="record-list-heading"><strong id="recordResultLabel">全部记录</strong><span id="recordResultCount">共 0 条</span></div>
+            <div id="recordList" class="record-compact-list" aria-label="记录列表"></div>
+            <div class="record-library-empty hidden" id="recordEmpty"><span>✦</span><strong>这个范围暂无记录</strong><small>可以切换分类、月份或清除搜索条件。</small><button id="recordEmptyShowAll" class="text-btn" type="button">查看全部记录</button></div>
+            <div class="record-pager" id="recordPager">
+              <button type="button" id="recordPrevPage" class="record-page-arrow" aria-label="上一页">‹ 上一页</button>
+              <span id="recordPageInfo" aria-live="polite">1 / 1</span>
+              <button type="button" id="recordNextPage" class="record-page-arrow" aria-label="下一页">下一页 ›</button>
+            </div>
+          </div>
+          <aside class="record-preview" id="recordPreview" aria-label="选中记录的预览">
+            <div class="record-preview-placeholder"><span>▧</span><strong>点选一条记录</strong><p>在右侧查看摘要、标签和操作。<br>手机端点击条目直接打开详情。</p></div>
+          </aside>
+        </div>
       </div>
-      <div id="recordList"></div>
-      <div class="empty-state hidden" id="recordEmpty">没有找到符合条件的记录。</div>
+      <!-- 旧版固定生活统计仅作为兼容性占位，避免与洞察页重复。 -->
+      <div class="hidden" aria-hidden="true" id="legacyLifeOverview"><div id="lifestyleOverview"></div><div id="recentSleepLogs"></div><div id="recentMealLogs"></div></div>
     </section>
 
     <section class="page" id="page-plans">

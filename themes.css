@@ -218,3 +218,55 @@ html[data-theme="light"] .life-nap-quick-choices .life-nap-pill:hover{background
 html[data-theme="light"] .life-nap-quick-choices .life-nap-pill.selected:hover{background:#287976}
 html[data-theme="light"] .record-detail-image{background:#f6faf8}
 html[data-theme="light"] .life-nap-date-optional label{color:#60797b}
+
+/* v5.3.3 record library – morning mist skin overrides */
+html[data-theme="light"] .record-workspace{background:#fff;border-color:#e1ebe5}
+html[data-theme="light"] .record-category-tabs{border-bottom-color:#e5eeea}
+html[data-theme="light"] .record-category-tab{color:#6f8589}
+html[data-theme="light"] .record-category-tab span{background:#eef4f1;color:#78948e}
+html[data-theme="light"] .record-category-tab.active{color:#286e65;background:#edf7f2}
+html[data-theme="light"] .record-category-tab.active::after{background:#2d8879}
+html[data-theme="light"] .record-category-tab.active span{background:#d7ebe2;color:#366f65}
+html[data-theme="light"] .record-quick-toolbar{border-bottom-color:#e5ede9}
+html[data-theme="light"] .record-month-navigation strong{color:#305456}
+html[data-theme="light"] .record-month-arrow{background:#f5f8f7;border-color:#dce9e4;color:#467e76}
+html[data-theme="light"] .record-all-months,html[data-theme="light"] .record-this-month{color:#768f8f}
+html[data-theme="light"] .record-all-months.active,html[data-theme="light"] .record-this-month.active{background:#e7f3eb;border-color:#d5e9df;color:#347a6f}
+html[data-theme="light"] .record-search-box{background:#f8faf9;border-color:#e0ebe5}
+html[data-theme="light"] .record-search-box span{color:#6e9991}
+html[data-theme="light"] .record-search-box input{color:#2b4b4f;background:transparent!important}
+html[data-theme="light"] .record-advanced-filters>summary{background:#f3f8f5;border-color:#dce9e3;color:#507975}
+html[data-theme="light"] .record-advanced-filters[open]>summary{border-color:#93c4ad;color:#286b60}
+html[data-theme="light"] .record-advanced-body{background:#fff;border-color:#dce9e4;box-shadow:0 14px 35px rgba(42,82,70,.14)}
+html[data-theme="light"] .record-advanced-title{color:#547d76}
+html[data-theme="light"] .record-tag-chip{background:#f5faf7;border-color:#e1ebe5;color:#4b6f71}
+html[data-theme="light"] .record-tag-chip.active{background:#e1f3e8;border-color:#a0cdb7;color:#286c60}
+html[data-theme="light"] .record-browser-column{border-right-color:#e5eeea}
+html[data-theme="light"] .record-list-heading strong{color:#345357}
+html[data-theme="light"] .record-list-heading span{color:#8da1a3}
+html[data-theme="light"] .record-compact-row{color:#284c50}
+html[data-theme="light"] .record-compact-row:hover{background:#f5faf7}
+html[data-theme="light"] .record-compact-row.selected{background:#eff8f3;border-color:#cfe9dd}
+html[data-theme="light"] .record-row-date{color:#437b72}
+html[data-theme="light"] .record-row-date small{color:#90aaa8}
+html[data-theme="light"] .record-row-type{background:#e7f4f2;color:#397f75}
+html[data-theme="light"] .record-row-type.sleep{background:#ecebfa;color:#7676b1}
+html[data-theme="light"] .record-row-type.meal{background:#fcf1e2;color:#ab813c}
+html[data-theme="light"] .record-row-title{color:#294b4e}
+html[data-theme="light"] .record-row-summary{color:#809797}
+html[data-theme="light"] .record-row-right{color:#9ab6b0}
+html[data-theme="light"] .record-row-right small{color:#8eaaa5}
+html[data-theme="light"] .record-page-arrow{background:#f4f8f6;border-color:#dbe9e2;color:#3c726b}
+html[data-theme="light"] .record-pager span{color:#7a9996}
+html[data-theme="light"] .record-preview-placeholder,html[data-theme="light"] .record-preview-placeholder p{color:#8ca19f}
+html[data-theme="light"] .record-preview-placeholder strong{color:#446e66}
+html[data-theme="light"] .record-preview-placeholder span{color:#a5c6b9}
+html[data-theme="light"] .record-preview-top small,html[data-theme="light"] .record-preview-status{color:#839d9b}
+html[data-theme="light"] .record-preview-type{background:#e6f4ee;color:#34766e}
+html[data-theme="light"] .record-preview-type.sleep{background:#eeedfb;color:#7577ac}
+html[data-theme="light"] .record-preview-type.meal{background:#fbf1e0;color:#a67b3c}
+html[data-theme="light"] .record-preview-title{color:#254a4c}
+html[data-theme="light"] .record-preview-text{color:#577272}
+html[data-theme="light"] .record-preview-delete{background:#fff6f5;border-color:#f4d7d3;color:#ae6060}
+html[data-theme="light"] .record-library-empty{color:#718c88}
+html[data-theme="light"] .record-library-empty strong{color:#376a61}
