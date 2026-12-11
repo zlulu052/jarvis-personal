@@ -1,16 +1,18 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#071018">
+<meta name="theme-color" content="#f3f5f5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jarvis">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('jarvis-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 <link rel="stylesheet" href="/app.css">
-<title>Jarvis 5.3.1 私人版</title>
+<link rel="stylesheet" href="/themes.css">
+<title>Jarvis 5.3.2 · 全新皮肤</title>
 </head>
 <body>
 <div class="app-shell">
@@ -18,11 +20,12 @@
     <div class="brand-wrap">
       <div class="brand-orb" aria-hidden="true"></div>
       <div>
-        <div class="brand">JARVIS <span class="version">5.3.1</span></div>
+        <div class="brand">JARVIS <span class="version">5.3.2</span></div>
         <div class="subtitle">PERSONAL GROWTH SYSTEM</div>
       </div>
     </div>
     <div class="top-actions">
+      <button type="button" id="themeToggle" class="theme-toggle" aria-label="切换外观主题" title="切换明暗皮肤"><span class="theme-symbol" aria-hidden="true">◐</span><span id="themeToggleText">换肤</span></button>
       <button class="icon-btn" id="quickAddTop" aria-label="快速记录" title="快速记录">＋</button>
       <div class="online-chip"><span class="online-dot"></span><span>ONLINE</span></div>
     </div>
@@ -299,6 +302,20 @@
         <div><div class="eyebrow">CONTROL CENTER</div><h1>设置</h1><p>低频功能统一收纳在这里，减少主界面的干扰。</p></div>
       </div>
 
+      <div class="card theme-settings-card">
+        <div class="card-head"><div><div class="eyebrow">APPEARANCE</div><h2>界面皮肤</h2></div></div>
+        <p class="muted-copy">选择你喜欢的外观。仅改变界面颜色和视觉样式，不影响记录与 AI 设置。</p>
+        <div class="theme-choices" role="group" aria-label="选择界面皮肤">
+          <button class="theme-choice" type="button" data-theme-choice="light" aria-pressed="true">
+            <span class="theme-thumb light-thumb"><i></i><i></i><i></i></span>
+            <span><b>晨雾白</b><small>明亮、舒适、简约</small></span><span class="theme-check">✓</span>
+          </button>
+          <button class="theme-choice" type="button" data-theme-choice="dark" aria-pressed="false">
+            <span class="theme-thumb dark-thumb"><i></i><i></i><i></i></span>
+            <span><b>深海蓝</b><small>低光、沉静、专注</small></span><span class="theme-check">✓</span>
+          </button>
+        </div>
+      </div>
       <div class="settings-grid">
         <div class="card">
           <div class="card-head"><div><div class="eyebrow">标签系统</div><h2>标签管理</h2></div><button class="secondary-btn small-btn" id="newTagBtn">＋ 新标签</button></div>
