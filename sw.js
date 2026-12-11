@@ -1,9 +1,45 @@
-const CACHE='jarvis-v5-3-3-record-library';
-const STATIC=['/','/index.html','/app.css','/themes.css','/app.js','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(STATIC)))});
-self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE)await caches.delete(k);await self.clients.claim()})())});
-self.addEventListener('fetch',e=>{
-  const u=new URL(e.request.url);
-  if(e.request.method!=='GET'||u.pathname.startsWith('/api/'))return;
-  e.respondWith(fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return r}).catch(()=>caches.match(e.request)));
+const APP_VERSION='5.3.4';
+const CACHE=`jarvis-v${APP_VERSION.replace(/\./g,'-')}-record-library`;
+const STATIC=[
+  '/',
+  '/index.html',
+  `/app.css?v=${APP_VERSION}`,
+  `/themes.css?v=${APP_VERSION}`,
+  `/app.js?v=${APP_VERSION}`,
+  `/manifest.webmanifest?v=${APP_VERSION}`,
+  '/icon-180.png',
+  '/icon-192.png',
+  '/icon-512.png'
+];
+
+self.addEventListener('install',event=>{
+  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(STATIC)));
+});
+
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    for(const key of await caches.keys())if(key!==CACHE)await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+
+async function networkFirst(request,navigation=false){
+  const cache=await caches.open(CACHE);
+  try{
+    const response=await fetch(new Request(request,{cache:'no-store'}));
+    if(response.ok&&response.type==='basic')await cache.put(request,response.clone());
+    return response;
+  }catch(error){
+    const cached=await cache.match(request);
+    if(cached)return cached;
+    if(navigation)return (await cache.match('/index.html'))||(await cache.match('/'));
+    throw error;
+  }
+}
+
+self.addEventListener('fetch',event=>{
+  const url=new URL(event.request.url);
+  if(event.request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/api/'))return;
+  event.respondWith(networkFirst(event.request,event.request.mode==='navigate'));
 });
