@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="stylesheet" href="/app.css">
-<title>Jarvis 5.2.3 私人版</title>
+<title>Jarvis 5.3.1 私人版</title>
 </head>
 <body>
 <div class="app-shell">
@@ -18,8 +18,8 @@
     <div class="brand-wrap">
       <div class="brand-orb" aria-hidden="true"></div>
       <div>
-        <div class="brand">JARVIS <span class="version">5.2.3</span></div>
-        <div class="subtitle">PERSONAL INTELLIGENCE SYSTEM</div>
+        <div class="brand">JARVIS <span class="version">5.3.1</span></div>
+        <div class="subtitle">PERSONAL GROWTH SYSTEM</div>
       </div>
     </div>
     <div class="top-actions">
@@ -43,7 +43,7 @@
         <div class="hero-card card">
           <div class="eyebrow">今日管家</div>
           <h1 id="greetingTitle">今天想记录什么？</h1>
-          <p class="hero-copy">随手写发生了什么。Jarvis 会保存、分类、分析，并把长期变化留在你的个人数据库里。</p>
+          <p class="hero-copy">把记录、分析和长期追踪放在一个更清爽的界面里。先快速记下今天，再慢慢把规律看清。</p>
           <textarea id="quickText" class="hero-input" placeholder="例如：今天中午和同事吃饭，下午特别困；晚上练了40分钟力量，心情比昨天好。"></textarea>
           <div class="composer-tag-box">
             <div class="composer-tag-head">
@@ -90,7 +90,7 @@
         </div>
       </div>
 
-      <div class="life-home-shortcuts">
+      <div class="life-home-shortcuts" aria-label="常用快捷入口">
         <button id="openSleepFromHome" class="life-home-btn" type="button"><span class="life-home-icon">☾</span><span><b>睡眠速记</b><small>睡了多久？醒后感觉如何？</small></span><span>→</span></button>
         <button id="openMealFromHome" class="life-home-btn" type="button"><span class="life-home-icon">◉</span><span><b>饮食速记</b><small>拍照识别热量与营养</small></span><span>→</span></button>
         <button id="openNapFromHome" class="life-home-btn life-nap-entry" type="button"><span class="life-home-icon">☀</span><span><b>午睡速记</b><small>选个时长直接保存，不必再填夜间时间</small></span><span>→</span></button>
@@ -134,7 +134,7 @@
 
     <section class="page" id="page-records">
       <div class="page-head">
-        <div><div class="eyebrow">PERSONAL LOG</div><h1>记录</h1><p>按时间、标签和关键词整理你的人生流水账。</p></div>
+        <div><div class="eyebrow">PERSONAL LOG</div><h1>记录</h1><p>这里专门查看、筛选、编辑历史记录。日常新增记录尽量放到首页完成。</p></div>
         <button class="primary-btn small-btn" id="newRecordBtn">＋ 新记录</button>
       </div>
       <div class="lifestyle-entry-row">
@@ -142,11 +142,13 @@
         <button class="lifestyle-launch" id="openMealFromRecords" type="button"><span>◉</span><b>记录饮食</b><small>拍照识别 · 热量 · 蛋白质</small></button>
         <button class="lifestyle-launch life-nap-entry" id="openNapFromRecords" type="button"><span>☀</span><b>记录午睡</b><small>选时长即保存 · 自动关联当天</small></button>
       </div>
-      <div class="card lifestyle-overview">
-        <div class="card-head"><div><div class="eyebrow">DAILY LIFE</div><h2>每日生活数据</h2></div><span class="muted-copy">数据来自你确认保存的固定记录</span></div>
-        <div class="life-overview-grid" id="lifestyleOverview"></div>
-        <div class="life-recent-grid"><div><h3>最近睡眠</h3><div id="recentSleepLogs"></div></div><div><h3>最近饮食</h3><div id="recentMealLogs"></div></div></div>
-      </div>
+      <details class="card fold-card lifestyle-overview" id="lifeOverviewFold">
+        <summary class="fold-summary"><div><div class="eyebrow">DAILY LIFE</div><h2>每日生活数据</h2><p>睡眠、饮食等固定记录集中放在这里，需要时再展开看细节。</p></div><span class="fold-indicator">展开</span></summary>
+        <div class="fold-body">
+          <div class="life-overview-grid" id="lifestyleOverview"></div>
+          <div class="life-recent-grid"><div><h3>最近睡眠</h3><div id="recentSleepLogs"></div></div><div><h3>最近饮食</h3><div id="recentMealLogs"></div></div></div>
+        </div>
+      </details>
       <div class="card filter-card">
         <input id="recordSearch" class="search-input" placeholder="搜索记录、分析内容……">
         <div class="filter-row">
@@ -254,7 +256,7 @@
 
     <section class="page" id="page-ask">
       <div class="page-head">
-        <div><div class="eyebrow">JARVIS · EXPERT ASSISTANTS</div><h1>专业助理中心</h1><p>一个 Jarvis，多个专业视角。共用记录与长期记忆，话题历史独立保存。</p></div>
+        <div><div class="eyebrow">JARVIS · EXPERT ASSISTANTS</div><h1>专业助理中心</h1><p>一个 Jarvis，多种专业视角。保留共同记忆，把不同问题放进更清晰的话题里。</p></div>
         <button class="secondary-btn small-btn" id="newSpaceBtn">＋ 新建专题</button>
       </div>
       <div class="ask-layout">
@@ -294,7 +296,7 @@
 
     <section class="page" id="page-settings">
       <div class="page-head">
-        <div><div class="eyebrow">CONTROL CENTER</div><h1>设置</h1><p>管理标签、长期档案和本地数据。</p></div>
+        <div><div class="eyebrow">CONTROL CENTER</div><h1>设置</h1><p>低频功能统一收纳在这里，减少主界面的干扰。</p></div>
       </div>
 
       <div class="settings-grid">
