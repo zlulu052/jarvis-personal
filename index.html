@@ -7,12 +7,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jarvis">
-<link rel="manifest" href="/manifest.webmanifest?v=5.3.4">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('jarvis-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
-<link rel="stylesheet" href="/app.css?v=5.3.4">
-<link rel="stylesheet" href="/themes.css?v=5.3.4">
-<title>Jarvis 5.3.3 · 记录工作台</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/themes.css">
+<title>Jarvis 5.4.0 · Apple 健康同步</title>
 </head>
 <body>
 <div class="app-shell">
@@ -20,7 +20,7 @@
     <div class="brand-wrap">
       <div class="brand-orb" aria-hidden="true"></div>
       <div>
-        <div class="brand">JARVIS <span class="version">5.3.3</span></div>
+        <div class="brand">JARVIS <span class="version">5.4.0</span></div>
         <div class="subtitle">PERSONAL GROWTH SYSTEM</div>
       </div>
     </div>
@@ -93,6 +93,7 @@
         </div>
       </div>
 
+      <div class="card health-summary"><div class="health-summary-head"><div><h2>今日健康</h2><small id="healthSummaryStatus">尚未同步</small></div><button class="secondary-btn small-btn" id="healthHomeSync" type="button">同步 / 连接</button></div><div class="health-summary-grid" id="healthTodayValues"></div></div>
       <div class="life-home-shortcuts" aria-label="常用快捷入口">
         <button id="openSleepFromHome" class="life-home-btn" type="button"><span class="life-home-icon">☾</span><span><b>睡眠速记</b><small>睡了多久？醒后感觉如何？</small></span><span>→</span></button>
         <button id="openMealFromHome" class="life-home-btn" type="button"><span class="life-home-icon">◉</span><span><b>饮食速记</b><small>拍照识别热量与营养</small></span><span>→</span></button>
@@ -113,7 +114,7 @@
               <option value="mood">心情</option>
               <option value="energy">精力</option>
               <option value="stress">压力</option>
-              <option value="sleep_hours">睡眠</option>
+              <option value="sleep_hours">手动睡眠</option><option value="apple_sleep_hours">Apple 健康睡眠总量</option><option value="apple_workout_minutes">Apple 健康运动分钟</option><option value="steps">每日步数</option><option value="active_kcal">活动热量</option><option value="resting_hr">静息心率</option>
               <option value="sleep_recovery">醒后恢复感</option>
               <option value="calories_kcal">餐食热量（已记录）</option>
               <option value="protein_g">蛋白质（已记录）</option>
@@ -146,6 +147,7 @@
           <button type="button" class="record-category-tab" data-record-kind="journal" role="tab" aria-selected="false">日常 <span data-record-count="journal">0</span></button>
           <button type="button" class="record-category-tab" data-record-kind="sleep" role="tab" aria-selected="false">睡眠 <span data-record-count="sleep">0</span></button>
           <button type="button" class="record-category-tab" data-record-kind="meal" role="tab" aria-selected="false">饮食 <span data-record-count="meal">0</span></button>
+          <button type="button" class="record-category-tab" data-record-kind="health" role="tab" aria-selected="false">运动 <span data-record-count="health">0</span></button>
         </div>
         <div class="record-quick-toolbar">
           <div class="record-month-navigation" aria-label="按月浏览记录">
@@ -228,7 +230,7 @@
             <option value="mood">心情</option>
             <option value="energy">精力</option>
             <option value="stress">压力</option>
-            <option value="sleep_hours">睡眠</option>
+            <option value="sleep_hours">手动睡眠</option><option value="apple_sleep_hours">Apple 健康睡眠总量</option><option value="apple_workout_minutes">Apple 健康运动分钟</option><option value="steps">每日步数</option><option value="active_kcal">活动热量</option><option value="resting_hr">静息心率</option>
               <option value="sleep_recovery">醒后恢复感</option>
               <option value="calories_kcal">餐食热量（已记录）</option>
               <option value="protein_g">蛋白质（已记录）</option>
@@ -313,7 +315,7 @@
         <div><div class="eyebrow">CONTROL CENTER</div><h1>设置</h1><p>低频功能统一收纳在这里，减少主界面的干扰。</p></div>
       </div>
 
-      <div class="card theme-settings-card">
+      <div class="card" id="healthSettings"><div class="card-head"><div><div class="eyebrow">APPLE HEALTH</div><h2>Apple 健康同步</h2></div></div><p class="muted-copy">按天导入睡眠汇总、活动和独立运动记录。需要外部同步工具；网页无法直接读取 HealthKit。导入摘要会成为普通 Jarvis 记录，可能参与现有 AI 分析并发送至 CloseAI。原始文件、轨迹及逐秒数据不保存在服务器。</p><label class="ask-web-setting"><input id="healthConsent" type="checkbox">允许导入并纳入现有记录及 AI 分析</label><label>读取密钥（仅配置云同步时填写）<input id="healthReadToken" type="password" autocomplete="off" spellcheck="false"></label><label class="ask-web-setting"><input id="healthRemember" type="checkbox">在此设备记住密钥（仅私人可信设备；否则关闭页面后可能需重新输入）</label><button class="primary-btn" id="healthConfigSave" type="button">保存同步设置</button><div class="health-actions"><select class="mini-select" id="healthDays"><option value="14">近14天</option><option value="30">近30天</option><option value="90">近90天</option><option value="365">近一年</option></select><button class="secondary-btn" id="healthSyncNow" type="button">立即同步</button><button class="secondary-btn" id="healthFileBtn" type="button">本地导入 JSON</button><input class="hidden" id="healthFileInput" type="file" accept=".json,application/json"></div><div class="status-line" id="healthSyncStatus" aria-live="polite"></div><details><summary>删除健康数据</summary><p class="muted-copy">本地与云端分别管理。停止同步不等于撤回 AI 授权：已有记录仍可能参与分析。若不再允许，需清除本机导入记录，并自行处理既有 AI 报告与旧备份。删除前先停用外部自动化。</p><div class="health-actions"><button class="secondary-btn" id="healthClearLocal" type="button">清除本机导入记录</button><button class="secondary-btn" id="healthClearCloud" type="button">清空云端健康表</button></div></details></div><div class="card theme-settings-card">
         <div class="card-head"><div><div class="eyebrow">APPEARANCE</div><h2>界面皮肤</h2></div></div>
         <p class="muted-copy">选择你喜欢的外观。仅改变界面颜色和视觉样式，不影响记录与 AI 设置。</p>
         <div class="theme-choices" role="group" aria-label="选择界面皮肤">
@@ -576,6 +578,8 @@
   </div>
 </div>
 
-<script src="/app.js?v=5.3.4" defer></script>
+<script src="/health-format.js"></script>
+<script src="/health-ui.js"></script>
+<script src="/app.js"></script>
 </body>
 </html>

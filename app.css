@@ -305,3 +305,9 @@ body:before{opacity:.08;background-size:42px 42px}
  .record-row-title{font-size:12px}.record-row-summary{font-size:10px}
  .record-row-right small{font-size:9px}.record-pager{padding:9px 4px 2px}
 }
+
+/* 5.4 compact health card, inherits light/dark theme */
+.health-summary{padding:15px 18px}.health-summary-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.health-summary-head h2{margin:0 0 3px}.health-summary-head small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.health-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.health-summary-grid>div{min-width:0;border:1px solid var(--line);border-radius:12px;padding:9px 10px}.health-summary-grid small{display:block;color:var(--muted);font-size:11px}.health-summary-grid b{display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere}.health-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.health-actions select{width:auto}#healthSettings>label{margin:12px 0}#healthSettings details summary{cursor:pointer;color:var(--muted)}@media(max-width:480px){.health-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.health-summary-head small{font-size:10px}}
+
+.record-category-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:480px){.record-category-tab{font-size:11px;padding:8px 3px;gap:3px}.record-category-tab span{font-size:9px}}

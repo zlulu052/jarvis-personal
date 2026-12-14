@@ -23,6 +23,9 @@
     },
     "api/web-search.js": {
       "maxDuration": 30
+    },
+    "api/health-sync.js": {
+      "maxDuration": 60
     }
   },
   "headers": [
@@ -46,6 +49,24 @@
     },
     {
       "source": "/app.css",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/health-format.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/health-ui.js",
       "headers": [
         {
           "key": "Cache-Control",
