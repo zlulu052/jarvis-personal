@@ -10,10 +10,10 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('jarvis-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
-<link rel="stylesheet" href="/app.css?v=5.7.0">
-<link rel="stylesheet" href="/themes.css?v=5.7.0">
-<link rel="stylesheet" href="/growth.css?v=5.7.0">
-<title>Jarvis 5.7.0 · Apple 健康同步</title>
+<link rel="stylesheet" href="/app.css?v=5.7.1">
+<link rel="stylesheet" href="/themes.css?v=5.7.1">
+<link rel="stylesheet" href="/growth.css?v=5.7.1">
+<title>Jarvis 5.7.1 · Apple 健康同步</title>
 </head>
 <body>
 <div class="app-shell">
@@ -21,7 +21,7 @@
     <div class="brand-wrap">
       <div class="brand-orb" aria-hidden="true"></div>
       <div>
-        <div class="brand">JARVIS <span class="version">5.7.0</span></div>
+        <div class="brand">JARVIS <span class="version">5.7.1</span></div>
         <div class="subtitle">PERSONAL GROWTH SYSTEM</div>
       </div>
     </div>
@@ -588,9 +588,9 @@
 
 <div class="modal-backdrop hidden" id="growthMemoryModal"><div class="modal-panel"><button class="modal-close" data-close="growthMemoryModal">×</button><h2>确认长期记忆</h2><label>类型<select id="growthMemoryType"><option>偏好</option><option>事实</option><option>目标</option><option>观察</option></select></label><label>内容<textarea id="growthMemoryText" maxlength="1000" placeholder="填写经过你确认的信息"></textarea></label><label class="growth-check"><input id="growthMemoryPrivate" type="checkbox">私密，仅本机保存</label><label class="growth-check"><input id="growthMemoryShare" type="checkbox">允许问答和洞察使用这条记忆（发送给 CloseAI）</label><button id="growthSaveMemory" class="primary-btn">确认保存</button></div></div>
 <div class="modal-backdrop hidden" id="growthExpModal"><div class="modal-panel"><button class="modal-close" data-close="growthExpModal">×</button><h2 id="growthExpTitle">行动实验</h2><label data-exp-field="new">名称<input id="growthExpName" maxlength="120"></label><label data-exp-field="new">行动方式<textarea id="growthExpHow" rows="2"></textarea></label><label data-exp-field="new">成功标准<textarea id="growthExpMeasure" rows="2"></textarea></label><label data-exp-field="new">周期（天）<input id="growthExpDuration" type="number" min="1" max="30" value="7"></label><label data-exp-field="new,metric">对比指标（可选）<select id="growthExpMetric"><option value="">不指定</option><option value="apple_sleep_hours">Apple 睡眠</option><option value="sleep_hours">手动睡眠</option><option value="steps">步数</option><option value="energy">精力</option><option value="mood">心情</option><option value="stress">压力</option><option value="apple_workout_minutes">已导入运动</option><option value="weight_kg">体重</option></select></label><label data-exp-field="check">执行情况<select id="growthExpStatus"><option value="done">完成</option><option value="partial">部分完成</option><option value="missed">未完成</option></select></label><label data-exp-field="finish">效果自评<select id="growthExpResult"><option value="uncertain">尚不确定</option><option value="better">有所改善</option><option value="same">无明显变化</option><option value="worse">有所变差</option></select></label><label data-exp-field="check,finish">备注（可选）<textarea id="growthExpNote" rows="3"></textarea></label><button id="growthSaveExperiment" class="primary-btn">保存</button><div id="growthExpError" class="status-line"></div></div></div>
-<script src="/health-format.js"></script>
-<script src="/health-ui.js?v=5.7.0"></script>
-<script src="/growth.js?v=5.7.0"></script>
-<script src="/app.js?v=5.7.0"></script>
+<script src="/health-format.js?v=5.7.1"></script>
+<script src="/health-ui.js?v=5.7.1"></script>
+<script src="/growth.js?v=5.7.1"></script>
+<script src="/app.js?v=5.7.1"></script>
 </body>
 </html>

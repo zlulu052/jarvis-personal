@@ -1,4 +1,4 @@
-# Jarvis v5.4.0 Apple 健康同步部署指南
+# Jarvis v5.4.1 Apple 健康同步部署指南
 
 本版是私人 CloseAI 项目的完整代码，不是公开 BYOK 版。以下步骤不要求你购买服务器。Vercel 和 Cloudflare D1 的免费额度是否满足需求，以各服务的当前政策和实际用量为准。
 

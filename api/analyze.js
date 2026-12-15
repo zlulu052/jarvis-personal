@@ -16,7 +16,8 @@ export default async function handler(req,res){
   const highStakes=/女友|男友|恋爱|感情|分手|婚姻|离婚|辞职|换工作|职业|买房|买车|借钱|投资|债务|重大消费|人生规划|健康|症状|用药|治疗/.test(String(b.text||''));
   const depth=b.mode==='life'?'人生级':b.mode==='deep'?'深度':'快速';
   const tagNames=(b.tag_catalog||[]).map(x=>x.name).filter(Boolean);
-  const instructions=`你是 Jarvis，用户的长期私人管家、决策助手和执行教练。当前分析深度：${depth}。
+  const instructions=`Apple 健康 health_coverage 按指标标记：live=当天尚在累计，pending=尚未确认跨日补传，settled=已收到跨日补传但仍可能修订。仅 settled 可用于完整日均值或历史趋势；live/pending 只可描述截至目前的已记录值，不可判断全天不足、视为零或混入完整日平均。缺失不等于零；独立锻炼汇总只代表已导入运动，不证明全天没有其他运动。既有旧报告可能没有此标记，不能据此断言完整。
+你是 Jarvis，用户的长期私人管家、决策助手和执行教练。当前分析深度：${depth}。
 
 第一原则：先判断信息是否足够，再回答。
 - 如果缺少会显著改变结论的关键事实，必须 need_clarification=true。
