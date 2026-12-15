@@ -270,3 +270,4 @@ html[data-theme="light"] .record-preview-text{color:#577272}
 html[data-theme="light"] .record-preview-delete{background:#fff6f5;border-color:#f4d7d3;color:#ae6060}
 html[data-theme="light"] .record-library-empty{color:#718c88}
 html[data-theme="light"] .record-library-empty strong{color:#376a61}
+html[data-theme="light"] .health-summary-grid>.health-tile{background:#f5faf7;border-color:#dce9e3;color:#26433e}html[data-theme="light"] .health-date-controls input{color-scheme:light}html[data-theme="light"] .health-detail-workout{background:#f6faf7}

@@ -10,9 +10,9 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('jarvis-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
-<link rel="stylesheet" href="/app.css">
-<link rel="stylesheet" href="/themes.css">
-<title>Jarvis 5.4.1 · Apple 健康同步</title>
+<link rel="stylesheet" href="/app.css?v=5.4.2">
+<link rel="stylesheet" href="/themes.css?v=5.4.2">
+<title>Jarvis 5.4.2 · Apple 健康同步</title>
 </head>
 <body>
 <div class="app-shell">
@@ -20,7 +20,7 @@
     <div class="brand-wrap">
       <div class="brand-orb" aria-hidden="true"></div>
       <div>
-        <div class="brand">JARVIS <span class="version">5.4.1</span></div>
+        <div class="brand">JARVIS <span class="version">5.4.2</span></div>
         <div class="subtitle">PERSONAL GROWTH SYSTEM</div>
       </div>
     </div>
@@ -42,13 +42,15 @@
 
   <main>
     <section class="page active" id="page-dashboard">
+      <div class="card health-summary"><div class="health-summary-head"><div><div class="eyebrow">APPLE 健康</div><h2>今日健康</h2></div><button class="secondary-btn small-btn" id="healthHomeSync" type="button">同步 / 连接</button></div><div class="health-summary-grid" id="healthTodayValues"></div><small id="healthSummaryStatus" class="health-status-caption">尚未同步</small><div id="healthSleepHint" class="health-status-caption"></div></div>
+      <div class="home-quick-actions"><button id="openMealFromHome" class="primary-btn" type="button">＋ 饮食记录</button><button id="homeHealthDetail" class="secondary-btn" type="button">健康详情</button><details class="home-manual"><summary>手动补录</summary><div><button id="openSleepFromHome" class="secondary-btn" type="button">夜间睡眠</button><button id="openNapFromHome" class="secondary-btn" type="button">午睡</button></div></details></div>
       <div class="hero-grid">
         <div class="hero-card card">
           <div class="eyebrow">今日管家</div>
           <h1 id="greetingTitle">今天想记录什么？</h1>
-          <p class="hero-copy">把记录、分析和长期追踪放在一个更清爽的界面里。先快速记下今天，再慢慢把规律看清。</p>
+          
           <textarea id="quickText" class="hero-input" placeholder="例如：今天中午和同事吃饭，下午特别困；晚上练了40分钟力量，心情比昨天好。"></textarea>
-          <div class="composer-tag-box">
+          <details class="composer-tag-box"><summary>手动分类（可选）</summary>
             <div class="composer-tag-head">
               <div>
                 <div class="composer-tag-title">标签</div>
@@ -57,7 +59,7 @@
               <button class="tag-add-inline" id="quickNewTagBtn" type="button">＋ 新标签</button>
             </div>
             <div class="manual-tag-picker" id="quickTagPicker"></div>
-          </div>
+          </details>
           <div class="image-tools">
             <input id="quickImageInput" class="hidden" type="file" accept="image/*">
             <button class="secondary-btn image-pick-btn" id="quickImageBtn" type="button">🖼 添加图片</button>
@@ -81,24 +83,19 @@
           <div class="status-line" id="composerStatus"></div>
         </div>
 
-        <div class="side-stack">
+        <div class="side-stack home-pending">
           <div class="card compact-card" id="pendingMiniCard">
             <div class="card-title-row"><span class="eyebrow">待处理</span><span class="count-badge" id="pendingCount">0</span></div>
             <div id="pendingMiniContent" class="muted-copy">目前没有待补充的问题。</div>
           </div>
-          <div class="card compact-card">
+          <div class="card compact-card hidden">
             <div class="eyebrow">当前重点</div>
             <div id="focusSummary" class="focus-summary">记录几天后，这里会出现你的近期重点。</div>
           </div>
         </div>
       </div>
 
-      <div class="card health-summary"><div class="health-summary-head"><div><h2>今日健康</h2><small id="healthSummaryStatus">尚未同步</small></div><button class="secondary-btn small-btn" id="healthHomeSync" type="button">同步 / 连接</button></div><div class="health-summary-grid" id="healthTodayValues"></div></div>
-      <div class="life-home-shortcuts" aria-label="常用快捷入口">
-        <button id="openSleepFromHome" class="life-home-btn" type="button"><span class="life-home-icon">☾</span><span><b>睡眠速记</b><small>睡了多久？醒后感觉如何？</small></span><span>→</span></button>
-        <button id="openMealFromHome" class="life-home-btn" type="button"><span class="life-home-icon">◉</span><span><b>饮食速记</b><small>拍照识别热量与营养</small></span><span>→</span></button>
-        <button id="openNapFromHome" class="life-home-btn life-nap-entry" type="button"><span class="life-home-icon">☀</span><span><b>午睡速记</b><small>选个时长直接保存，不必再填夜间时间</small></span><span>→</span></button>
-      </div>
+      <details class="card home-extra" id="homeExtra"><summary>近期统计与趋势</summary>
       <div class="stats-grid" id="statsGrid">
         <div class="stat-card"><div class="stat-label">本月记录</div><div class="stat-value" id="statMonth">0</div><div class="stat-sub">条</div></div>
         <div class="stat-card"><div class="stat-label">连续记录</div><div class="stat-value" id="statStreak">0</div><div class="stat-sub">天</div></div>
@@ -114,7 +111,7 @@
               <option value="mood">心情</option>
               <option value="energy">精力</option>
               <option value="stress">压力</option>
-              <option value="sleep_hours">手动睡眠</option><option value="apple_sleep_hours">Apple 健康睡眠总量</option><option value="apple_workout_minutes">Apple 健康运动分钟</option><option value="steps">每日步数</option><option value="active_kcal">活动热量</option><option value="resting_hr">静息心率</option>
+              <option value="sleep_hours">手动睡眠</option><option value="apple_sleep_hours">Apple 健康睡眠总量</option><option value="apple_workout_minutes">Apple 健康运动分钟</option><option value="steps">每日步数</option><option value="active_kcal">活动热量</option><option value="resting_hr">静息心率</option><option value="heart_rate">平均心率</option><option value="hrv_ms">HRV（ms）</option><option value="resp_rate">呼吸频率</option><option value="distance_km">步行跑步距离（km）</option>
               <option value="sleep_recovery">醒后恢复感</option>
               <option value="calories_kcal">餐食热量（已记录）</option>
               <option value="protein_g">蛋白质（已记录）</option>
@@ -130,7 +127,8 @@
         </div>
       </div>
 
-      <div class="card">
+      </details>
+      <div class="card home-recent">
         <div class="card-head"><div><div class="eyebrow">最近</div><h2>时间轴</h2></div><button class="text-btn" data-goto="records">查看全部</button></div>
         <div id="dashboardTimeline"></div>
       </div>
@@ -230,7 +228,7 @@
             <option value="mood">心情</option>
             <option value="energy">精力</option>
             <option value="stress">压力</option>
-            <option value="sleep_hours">手动睡眠</option><option value="apple_sleep_hours">Apple 健康睡眠总量</option><option value="apple_workout_minutes">Apple 健康运动分钟</option><option value="steps">每日步数</option><option value="active_kcal">活动热量</option><option value="resting_hr">静息心率</option>
+            <option value="sleep_hours">手动睡眠</option><option value="apple_sleep_hours">Apple 健康睡眠总量</option><option value="apple_workout_minutes">Apple 健康运动分钟</option><option value="steps">每日步数</option><option value="active_kcal">活动热量</option><option value="resting_hr">静息心率</option><option value="heart_rate">平均心率</option><option value="hrv_ms">HRV（ms）</option><option value="resp_rate">呼吸频率</option><option value="distance_km">步行跑步距离（km）</option>
               <option value="sleep_recovery">醒后恢复感</option>
               <option value="calories_kcal">餐食热量（已记录）</option>
               <option value="protein_g">蛋白质（已记录）</option>
@@ -458,6 +456,8 @@
   </div>
 </div>
 
+<div class="modal-backdrop hidden" id="healthDetailModal"><div class="modal-panel large-modal life-modal health-detail-panel"><button class="modal-close" data-close="healthDetailModal" type="button" aria-label="关闭">×</button><div class="eyebrow">APPLE HEALTH</div><h2>健康详情</h2><div class="health-date-controls"><button id="healthPrevDay" class="secondary-btn" type="button" aria-label="前一天">‹</button><input id="healthDetailDay" type="date" aria-label="查看日期"><button id="healthNextDay" class="secondary-btn" type="button" aria-label="后一天">›</button></div><div id="healthDetailContent"></div><button id="healthTrendLink" class="secondary-btn" type="button">查看长期趋势</button></div></div>
+
 <div class="modal-backdrop hidden" id="mealLogModal">
   <div class="modal-panel large-modal life-modal">
     <button class="modal-close" data-close="mealLogModal">×</button>
@@ -466,7 +466,7 @@
     <div class="life-form-grid">
       <label>用餐日期<input id="mealDate" type="date" required></label>
       <label>餐次<select id="mealType"><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option><option value="snack">加餐</option></select></label>
-      <label class="span-2">吃了什么？<textarea id="mealDescription" rows="2" placeholder="例如：米饭一碗、煎鸡胸肉、炒青菜；可以写估计份量"></textarea></label>
+      <label class="span-2">用餐方式<select id="mealDiningMode"><option value="personal">个人餐食</option><option value="shared">家庭共享 / 聚餐</option></select></label><div class="span-2 hidden" id="mealSharedFields"><label>用餐人数<input id="mealPeople" type="number" min="2" max="100" step="1" value="3" inputmode="numeric"></label><p class="muted-copy">整桌拍照即可。下面描述自己吃了什么、几块肉、几碗饭等；只有确实平均分食才写“平均吃了 1/3”。</p></div><label class="span-2"><span id="mealDescriptionLabel">吃了什么？</span><textarea id="mealDescription" rows="2" placeholder="例如：米饭一碗、煎鸡胸肉、炒青菜；可以写估计份量"></textarea></label>
     </div>
     <div class="life-photo-row">
       <input type="file" class="hidden" id="mealImageInput" accept="image/*">
@@ -474,7 +474,7 @@
       <button class="secondary-btn" id="mealRecognizeBtn" type="button">🔎 AI 估算营养</button>
     </div>
     <div id="mealPhotoPreview" class="life-photo-preview hidden"></div>
-    <div id="mealFoodItems" class="life-food-items hidden"></div>
+    <div id="mealFoodItems" class="life-food-items hidden"></div><button id="mealResetEstimate" class="text-btn hidden" type="button">清空估算，重新填写</button>
     <div class="life-nutrition-grid">
       <label>热量 kcal<input type="number" min="0" step="1" id="mealCalories" inputmode="decimal" placeholder="未记录"></label>
       <label>蛋白质 g<input type="number" min="0" step="0.1" id="mealProtein" inputmode="decimal" placeholder="未记录"></label>
@@ -579,7 +579,7 @@
 </div>
 
 <script src="/health-format.js"></script>
-<script src="/health-ui.js"></script>
-<script src="/app.js?v=5.4.1"></script>
+<script src="/health-ui.js?v=5.4.2"></script>
+<script src="/app.js?v=5.4.2"></script>
 </body>
 </html>
