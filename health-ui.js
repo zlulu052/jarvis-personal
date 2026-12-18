@@ -26,16 +26,98 @@ let healthPullState='idle',healthLatestUpload=null;
 function healthDayData(day){return {sleep:healthLocalEntry('apple-sleep:'+day,day),activity:healthLocalEntry('apple-activity:'+day,day),workouts:state.entries.filter(e=>e.healthImported&&e.structured?.kind==='health_workout'&&e.eventDate===day)}}
 function healthFmtHours(n){if(n==null||!Number.isFinite(Number(n)))return '—';const mins=Math.round(n*60);return `${Math.floor(mins/60)}小时${mins%60}分`}
 function healthRender(){const box=$('#healthTodayValues');if(!box)return;const day=localDay(),{sleep,activity,workouts}=healthDayData(day),v=activity?.metrics||{},total=workouts.reduce((a,e)=>a+(e.metrics.apple_workout_minutes||0),0);const vals=[['睡眠总量',sleep?healthFmtHours(sleep.metrics.apple_sleep_hours):'—'],['步数',v.steps==null?'—':Math.round(v.steps).toLocaleString('zh-CN')],['活动热量',v.active_kcal==null?'—':`${Math.round(v.active_kcal)} kcal`],['已记录运动',workouts.length?`${Math.round(total)} 分钟`:'—']];box.innerHTML=vals.map(([k,x])=>`<button type="button" class="health-tile" aria-label="查看${k}详情"><small>${k}</small><b>${escapeHTML(x)}</b><span aria-hidden="true">›</span></button>`).join('');box.querySelectorAll('button').forEach(b=>b.onclick=()=>healthOpenDetail(day));healthRenderHint();healthRenderCoverage();if(!$('#healthDetailModal').classList.contains('hidden'))healthRenderDetail();}
-function healthRenderHint(){const el=$('#healthSleepHint');if(!el)return;const {sleep}=healthDayData(localDay());if(healthPullState==='error'){el.textContent='读取失败，已导入的数据仍保留。';return}if(healthPullState==='loading'){el.textContent='正在检查服务器数据…';return}const delayed=healthLatestUpload&&Date.now()-Date.parse(healthLatestUpload)>6*3600000;const freshness=delayed?'服务器超过6小时未接收数据，可能存在同步延迟。':'';if(sleep){
-  const v=sleep.structured||{},d=JarvisHealthFormat.verifiedSplit(v,v.sleepDetail);
-  const message=d?
-   ['夜间 '+(d.main?healthFmtHours(d.night):'未识别'),'午睡 '+(d.nap>0?Math.round(d.nap*60)+'分钟':'未识别'),d.other?'另有时段待确认':''].filter(Boolean).join(' · '):
-   (v.sleepDetail?'明细与总量尚未核对一致，午睡时长待确认。':'已收到全天总量，等待睡眠明细。');
-  el.textContent=(freshness?freshness+' ':'')+message;return
- }el.textContent=freshness?freshness+' 今日睡眠尚未收到。':healthLatestUpload?'今日睡眠尚未收到；可能尚未生成或上传延迟。可在健康 App 中核对。':'今日睡眠尚无导入数据。';}
+// Sleep UI 5.7.5. Re-read session summaries already in IndexedDB, including when
+// the daily comparison failed. Only the strict result may enter saved metrics.
+function healthSleepView(v){
+ const detail=v?.sleepDetail;
+ if(!detail)return {status:'missing',issues:['等待睡眠明细']};
+ const invalid=reason=>({status:'invalid',issues:[reason]});
+ const ss=detail.sessions;
+ if(detail.detailVersion!==1||!Array.isArray(ss)||!ss.length||ss.length>48)
+  return invalid('明细中没有可核验的起止时段');
+ const wall=x=>{
+  if(typeof x!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(x))return NaN;
+  const t=Date.parse(x+'Z');
+  return Number.isFinite(t)&&new Date(t).toISOString().slice(0,19)===x?t:NaN;
+ };
+ const summaryWall=x=>typeof x==='string'&&/^[0-9 T:.-]+(?: ?[+-]\d\d:?\d\d|Z)$/.test(x)?wall(x.slice(0,19).replace(' ','T')):NaN;
+ if(ss.some(s=>!s||!['night','nap','other'].includes(s.class)||s.mixed||
+     !Number.isFinite(s.total)||s.total<=0||s.total>24||
+     !Number.isFinite(wall(s.start))||!Number.isFinite(wall(s.end))||
+     wall(s.end)<=wall(s.start)||s.total*3600000>wall(s.end)-wall(s.start)+1500||
+     (v.day&&s.end.slice(0,10)!==v.day)))
+  return invalid('有时段的日期、时区或时长异常，暂不计算');
+ const sessions=ss.slice().sort((a,b)=>wall(a.start)-wall(b.start));
+ if(sessions.some((s,i)=>i>0&&s.start<sessions[i-1].end))return invalid('睡眠时段重叠，暂不合计');
+ const byClass=k=>sessions.filter(s=>s.class===k);
+ const sum=list=>list.reduce((a,s)=>a+s.total,0);
+ const naps=byClass('nap'),nights=byClass('night'),other=byClass('other');
+ if(nights.length>1||naps.some(s=>s.start.slice(0,10)!==s.end.slice(0,10)||s.start.slice(11,16)<'10:00'||s.end.slice(11,16)>'20:00'||s.total>3))
+  return invalid('时段分类异常，暂不计算');
+ const total=sum(sessions);
+ if(total>24.01)return invalid('分段合计超过一天，暂不计算');
+ const verified=JarvisHealthFormat.verifiedSplit(v,detail);
+ const issues=[];
+ if(!Number.isFinite(detail.total)||Math.abs(detail.total-total)>0.01)issues.push('分段小计与时段之和不符');
+ if(Number.isFinite(v.total)){
+  const diff=total-v.total;
+  if(Math.abs(diff)>0.085||Math.abs(detail.total-v.total)>0.085)issues.push('分段合计 '+healthFmtHours(total)+'，比全天汇总'+(diff>0?'多':'少')+Math.round(Math.abs(diff)*60)+'分钟');
+ }else issues.push('缺少全天总量');
+ const compare=(label,session,summary)=>{
+  const end=summaryWall(summary);
+  if(!Number.isFinite(end)){issues.push('汇总缺少有效的'+label+'时间');return}
+  const delta=wall(session)-end;
+  if(Math.abs(delta)>300000)issues.push(label+'时间相差'+Math.round(Math.abs(delta)/60000)+'分钟（明细 '+session.slice(11,16)+'，汇总 '+summary.slice(11,16)+'）');
+ };
+ compare('开始',sessions[0].start,v.start);
+ compare('结束',sessions.at(-1).end,v.end);
+ if(!verified&&!issues.length)issues.push('明细与汇总的时长或时间格式有差异');
+ return {status:verified?'verified':'pending',issues,sessions,main:nights[0],naps,nap:sum(naps),other,total,verified};
+}
+function healthNapLabel(d){
+ if(!d.naps?.length)return '未识别';
+ return d.nap*60<0.5?'不足1分钟':Math.round(d.nap*60)+'分钟';
+}
+function healthRenderHint(){
+ const el=$('#healthSleepHint');if(!el)return;
+ const {sleep}=healthDayData(localDay());
+ const delayed=healthLatestUpload&&Date.now()-Date.parse(healthLatestUpload)>6*3600000;
+ const prefix=healthPullState==='error'?'同步失败，显示本机记录。':healthPullState==='loading'?'同步中… ':delayed?'同步可能延迟。':'';
+ if(!sleep){el.textContent=prefix+'今日睡眠尚未收到。';return}
+ const d=healthSleepView(sleep.structured);
+ if(!d.sessions){el.textContent=prefix+(d.status==='missing'?'已收到全天总量，等待睡眠明细。':d.issues[0]);return}
+ const parts=['夜间 '+(d.main?healthFmtHours(d.main.total):'未识别'),'午睡 '+healthNapLabel(d)];
+ if(d.status==='pending')parts.push('明细待核对');
+ else if(d.other.length)parts.push('另有时段待确认');
+ el.textContent=prefix+parts.join(' · ');
+}
 function healthOpenDetail(day=localDay()){$('#healthDetailDay').max=localDay();$('#healthDetailDay').value=day;healthRenderDetail();openModal('healthDetailModal')}
-function healthSleepBreakdown(v){const d=JarvisHealthFormat.verifiedSplit(v,v.sleepDetail);if(!d)return `<p class="muted-copy">${v.sleepDetail?'睡眠明细与日汇总尚未核对一致。请依次补传同一日期的 Jarvis Health 和 Jarvis Sleep，再同步。':'尚未收到睡眠明细。请检查 Jarvis Sleep 的上传结果，仅选睡眠分析并关闭汇总。'} 未分类睡眠不等于午睡。</p>`;const time=x=>escapeHTML(x.replace('T',' ').slice(5,16));const kind={night:'主夜间睡眠',nap:'白天午睡',other:'其他 / 待确认'};const main=d.main;return `<div class="health-split-grid"><div><small>夜间睡眠</small><b>${main?healthFmtHours(d.night):'未识别'}</b></div><div><small>白天午睡（已识别）</small><b>${healthFmtHours(d.nap)}</b></div></div>${d.other?`<p class="muted-copy">其他 / 待确认：${healthFmtHours(d.other)}，不计入夜间或午睡。</p>`:''}${main?`<div class="health-detail-row"><span>夜间首次入睡</span><strong>${time(main.start)}</strong></div><div class="health-detail-row"><span>夜间最后醒来</span><strong>${time(main.end)}</strong></div><div class="health-detail-row"><span>夜间核心 / 深睡 / REM</span><strong>${main.conflict?'阶段重叠，暂不判定':main.stages.core+main.stages.deep+main.stages.rem===0?'未记录阶段':[main.stages.core,main.stages.deep,main.stages.rem].map(x=>x?healthFmtHours(x):'未记录').join(' / ')}</strong></div>`:''}<details class="health-split-sessions"><summary>查看各次睡眠（${d.sessions.length}段）</summary>${d.sessions.map(x=>`<div class="health-detail-row"><span>${kind[x.class]}<br>${time(x.start)} – ${time(x.end)}</span><strong>${healthFmtHours(x.total)}</strong></div>`).join('')}</details><p class="muted-copy">按记录时间推断类别；夜间与午睡为全天睡眠的组成部分，不重复相加。0仅表示没有识别到午睡，不保证实际未睡。</p>`;}
-function healthRenderDetail(){const day=$('#healthDetailDay').value;if(!JarvisHealthFormat.dayOK(day))return;const {sleep,activity,workouts}=healthDayData(day),v=sleep?.structured||{},m=activity?.metrics||{};const val=(n,unit='')=>n==null?'—':`${escapeHTML(n)}${unit}`;const row=(name,value)=>`<div class="health-detail-row"><span>${name}</span><strong>${value}</strong></div>`;const stage=[['全天核心睡眠','core'],['全天深睡','deep'],['全天 REM','rem'],['全天清醒','awake']];const manual=state.entries.some(e=>e.eventDate===day&&['sleep','nap'].includes(e.structured?.kind)&&!e.healthImported);$('#healthNextDay').disabled=day>=localDay();$('#healthDetailContent').innerHTML=`<p class="muted-copy">${escapeHTML(healthSettlementText(day))}</p><section class="health-detail-section"><h3>睡眠</h3>${sleep?`<div class="health-detail-big">${healthFmtHours(sleep.metrics.apple_sleep_hours)}</div>${row('导出时段开始',escapeHTML(v.start||'未提供'))}${row('导出时段结束',escapeHTML(v.end||'未提供'))}${stage.map(([l,k])=>row(l,v[k]==null?'未提供':healthFmtHours(v[k]))).join('')}${row('未细分阶段睡眠',v.asleep==null?'未提供':healthFmtHours(v.asleep))}${healthSleepBreakdown(v)}<p class="muted-copy">按日汇总，可能含午睡；导出时段不一定等同于真实入睡与起床。睡眠阶段缺失时不推算。</p><button type="button" class="text-btn" id="healthOpenSleepRecord">查看原始导入记录</button>`:'<p class="muted-copy">当天暂无 Apple 健康睡眠数据；不代表没有睡眠。</p>'}${manual?'<p class="muted-copy">当天另有手动睡眠或午睡记录，请勿与自动睡眠总量相加。</p>':''}</section><section class="health-detail-section"><h3>日常活动与身体指标</h3>${[['步数','steps',' 步'],['活动热量','active_kcal',' kcal'],['步行跑步距离','distance_km',' km'],['平均心率','heart_rate',' bpm'],['静息心率','resting_hr',' bpm'],['心率变异性 HRV','hrv_ms',' ms'],['呼吸频率','resp_rate',' 次/分']].map(([l,k,u])=>row(l,val(m[k],u))).join('')}</section><section class="health-detail-section"><h3>独立锻炼</h3>${workouts.length?workouts.map((e,i)=>`<button type="button" class="health-detail-workout" data-health-workout="${i}"><strong>${escapeHTML(e.structured.name||'运动')}</strong><small>${val(e.metrics.apple_workout_minutes,' 分钟')} · ${val(e.structured.kcal,' kcal')}</small></button>`).join(''):'<p class="muted-copy">当天暂无导入的独立锻炼记录。</p>'}<p class="muted-copy">独立运动消耗可能已包含在全天活动热量中，不重复相加。</p></section>`;$('#healthOpenSleepRecord')?.addEventListener('click',()=>{closeModal('healthDetailModal');openRecordDetail(sleep.id)});document.querySelectorAll('[data-health-workout]').forEach(b=>b.onclick=()=>{closeModal('healthDetailModal');openRecordDetail(workouts[Number(b.dataset.healthWorkout)].id)});}
+function healthSleepBreakdown(v){
+ const d=healthSleepView(v);
+ if(d.status==='missing')return '<p class="muted-copy">仅有全天汇总。还没有收到这一天的分段明细，无法判断午睡时长。</p>';
+ if(d.status==='invalid')return '<p class="muted-copy">'+escapeHTML(d.issues[0])+'。保留全天汇总。</p>';
+ const pending=d.status==='pending';
+ const time=s=>s.slice(11,16);
+ const range=s=>(s.start.slice(0,10)===s.end.slice(0,10)?'':s.start.slice(5,10)+' ')+time(s.start)+' – '+time(s.end);
+ const kind={night:'夜间睡眠',nap:'白天午睡',other:'待确认时段'};
+ const tile=(label,value,note)=>'<div><small>'+label+'</small><b>'+value+'</b>'+(note?'<small style="margin:6px 0 0">'+note+'</small>':'')+'</div>';
+ const night=tile('夜间睡眠',d.main?healthFmtHours(d.main.total):'未识别',d.main?range(d.main):'');
+ const nap=tile(!d.naps.length?'白天午睡':pending?'白天午睡（待核对）':'白天午睡（已识别）',healthNapLabel(d),
+    d.naps.length===1?range(d.naps[0]):d.naps.length>1?'共 '+d.naps.length+' 次':'');
+ const sessions=d.sessions.map(s=>'<div class="health-detail-row"><span>'+kind[s.class]+'<br>'+range(s)+'</span><strong>'+healthFmtHours(s.total)+'</strong></div>').join('');
+ const stages=d.main?.stages;
+ const nightStages=stages&&!d.main.conflict&&[stages.core,stages.deep,stages.rem].some(x=>x>0)?
+  '<div class="health-detail-row"><span>夜间核心 / 深睡 / REM</span><strong>'+[stages.core,stages.deep,stages.rem].map(t=>Number.isFinite(t)&&t>0?healthFmtHours(t):'—').join(' / ')+'</strong></div>':'';
+ const notes=[];
+ if(pending)notes.push('分段待核对，暂不计入夜间和午睡趋势。'+d.issues.map(t=>escapeHTML(t)+'。').join(''));
+ if(!d.naps.length)notes.push(d.other.length?'下方有待确认时段。':'明细中未找到独立的白天睡眠时段。');
+ else if(d.other.length)notes.push('另有 '+d.other.length+' 段未分类，未计入午睡。');
+ return '<div class="health-split-grid">'+night+nap+'</div>'+
+  (notes.length?'<p class="muted-copy" style="margin:8px 0;line-height:1.6">'+notes.join(' ')+'</p>':'')+
+  '<details class="health-split-sessions"'+(d.other.length&&!d.naps.length?' open':'')+'><summary>查看各次睡眠（'+d.sessions.length+'段）</summary>'+
+  sessions+nightStages+'<p class="muted-copy">按导出的当地时间分组。时长只合计实际睡眠，可能短于起止时间跨度。请勿与全天总量相加。</p></details>';
+}
+function healthRenderDetail(){const day=$('#healthDetailDay').value;if(!JarvisHealthFormat.dayOK(day))return;const {sleep,activity,workouts}=healthDayData(day),v=sleep?.structured||{},m=activity?.metrics||{};const val=(n,unit='')=>n==null?'—':`${escapeHTML(n)}${unit}`;const row=(name,value)=>`<div class="health-detail-row"><span>${name}</span><strong>${value}</strong></div>`;const stage=[['全天核心睡眠','core'],['全天深睡','deep'],['全天 REM','rem'],['全天清醒','awake']];const manual=state.entries.some(e=>e.eventDate===day&&['sleep','nap'].includes(e.structured?.kind)&&!e.healthImported);$('#healthNextDay').disabled=day>=localDay();$('#healthDetailContent').innerHTML=`<p class="muted-copy">${escapeHTML(healthSettlementText(day))}</p><section class="health-detail-section"><h3>全天睡眠</h3>${sleep?`<div class="health-detail-big">${healthFmtHours(sleep.metrics.apple_sleep_hours)}</div>${healthSleepBreakdown(v)}<details class="health-split-sessions"><summary>全天睡眠阶段与导出时段</summary>${row('导出时段开始',escapeHTML(v.start||'未提供'))}${row('导出时段结束',escapeHTML(v.end||'未提供'))}${stage.map(([l,k])=>row(l,v[k]==null?'未提供':healthFmtHours(v[k]))).join('')}${row('未细分阶段睡眠',v.asleep==null?'未提供':healthFmtHours(v.asleep))}<p class="muted-copy">全天总量可能包含午睡。未细分阶段仅代表缺少分期，不能据此判断午睡时长。</p></details><button type="button" class="text-btn" id="healthOpenSleepRecord">查看原始导入记录</button>`:'<p class="muted-copy">当天暂无 Apple 健康睡眠数据；不代表没有睡眠。</p>'}${manual?'<p class="muted-copy">当天另有手动睡眠或午睡记录，请勿与自动睡眠总量相加。</p>':''}</section><section class="health-detail-section"><h3>日常活动与身体指标</h3>${[['步数','steps',' 步'],['活动热量','active_kcal',' kcal'],['步行跑步距离','distance_km',' km'],['平均心率','heart_rate',' bpm'],['静息心率','resting_hr',' bpm'],['心率变异性 HRV','hrv_ms',' ms'],['呼吸频率','resp_rate',' 次/分']].map(([l,k,u])=>row(l,val(m[k],u))).join('')}</section><section class="health-detail-section"><h3>独立锻炼</h3>${workouts.length?workouts.map((e,i)=>`<button type="button" class="health-detail-workout" data-health-workout="${i}"><strong>${escapeHTML(e.structured.name||'运动')}</strong><small>${val(e.metrics.apple_workout_minutes,' 分钟')} · ${val(e.structured.kcal,' kcal')}</small></button>`).join(''):'<p class="muted-copy">当天暂无导入的独立锻炼记录。</p>'}<p class="muted-copy">独立运动消耗可能已包含在全天活动热量中，不重复相加。</p></section>`;$('#healthOpenSleepRecord')?.addEventListener('click',()=>{closeModal('healthDetailModal');openRecordDetail(sleep.id)});document.querySelectorAll('[data-health-workout]').forEach(b=>b.onclick=()=>{closeModal('healthDetailModal');openRecordDetail(workouts[Number(b.dataset.healthWorkout)].id)});}
 function healthShiftDay(n){const day=$('#healthDetailDay').value;if(!JarvisHealthFormat.dayOK(day))return;const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+n);const next=dateKey(d);if(next>localDay())return;$('#healthDetailDay').value=next;healthRenderDetail()}
 async function healthApply(rows){const hidden=new Set(await metaGet('health_hidden_ids',[]));const daily=new Map(),dailyReceipts=new Map(),sleepDetails=new Map(),out=[];const receipt=r=>typeof r.receivedAt==='string'&&Number.isFinite(Date.parse(r.receivedAt))?r.receivedAt:null;const putReceipt=(e,key,r)=>{if(e)e.healthReceipts={...(e.healthReceipts||{}),[key]:receipt(r)};return e};for(const r of rows){if(!r||!JarvisHealthFormat.dayOK(r.day)||typeof r.id!=='string'||!r.value)continue;const v=r.value,day=r.day;if(r.kind==='metric'){if(!Object.hasOwn(healthMetricLabels,v.field)||typeof v.val!=='number'||!Number.isFinite(v.val))continue;const id='apple-activity:'+day;if(!daily.has(day))daily.set(day,{...(healthLocalEntry(id,day)?.metrics||{})});daily.get(day)[v.field]=v.val;if(!dailyReceipts.has(day))dailyReceipts.set(day,{...(healthLocalEntry(id,day)?.healthReceipts||{})});dailyReceipts.get(day)[v.field]=receipt(r);continue}
  if(r.kind==='sleep'){if(r.id==='sleep-detail:'+day&&v.detailVersion===1){sleepDetails.set(day,{value:v,receipt:receipt(r)});continue}if(r.id!=='sleep:'+day)continue;if(typeof v.total!=='number'||v.total<0||v.total>24)continue;const id='apple-sleep:'+day,manual=state.entries.some(e=>e.eventDate===day&&e.structured?.kind==='sleep');const details=[`【Apple 健康 · 睡眠汇总】${day} · 总睡眠 ${v.total} 小时（可能含午睡）`,v.start&&v.end?`导出时段：${v.start} → ${v.end}`:'',...Object.entries({core:'核心睡眠',deep:'深睡',rem:'REM',awake:'清醒'}).filter(([k])=>typeof v[k]==='number').map(([k,l])=>`${l} ${v[k]} 小时`),manual?'另有手动夜间记录，两者不可相加。':''].filter(Boolean).join('；');out.push(putReceipt(healthEntry(id,day,'Apple 健康 · 睡眠',details,{apple_sleep_hours:v.total},['sleep','health'],'health_sleep',{...v,sleepDetail:healthLocalEntry(id,day)?.structured?.sleepDetail||null,sleepDetailReceipt:healthLocalEntry(id,day)?.structured?.sleepDetailReceipt||null}),'apple_sleep_hours',r));continue}
@@ -43,7 +125,7 @@ async function healthApply(rows){const hidden=new Set(await metaGet('health_hidd
  for(const [day,metrics] of daily){const e=healthEntry('apple-activity:'+day,day,'Apple 健康 · 每日活动','【Apple 健康 · 日汇总】'+Object.entries(metrics).filter(([k])=>healthMetricLabels[k]).map(([k,v])=>`${healthMetricLabels[k]} ${v}`).join('；')+'。活动热量不与运动热量相加；缺失项不代表零。',metrics,['health','fitness'],'health_activity',{});if(e)e.healthReceipts=dailyReceipts.get(day);out.push(e);}
  // Merge detail into the existing daily record, never create a second sleep total.
  for(const [day,d] of sleepDetails){let e=out.find(x=>x?.id==='apple-sleep:'+day);if(!e){const old=healthLocalEntry('apple-sleep:'+day,day);if(!old)continue;e={...old,structured:{...old.structured},metrics:{...old.metrics},metricMeta:{...old.metricMeta},healthReceipts:{...old.healthReceipts}};out.push(e)}e.structured.sleepDetail=d.value;e.structured.sleepDetailReceipt=d.receipt;}
- for(const e of out){if(e?.structured?.kind!=='health_sleep')continue;const v=e.structured,d=JarvisHealthFormat.verifiedSplit(v,v.sleepDetail);e.text=e.text.split('；【分段识别】')[0];for(const k of ['apple_night_sleep_hours','apple_nap_hours']){delete e.metrics[k];delete e.metricMeta[k];delete e.healthReceipts[k];}if(d){const a=e.healthReceipts.apple_sleep_hours,b=v.sleepDetailReceipt,receipt=a&&b?(Date.parse(a)<Date.parse(b)?a:b):null;if(d.main){e.metrics.apple_night_sleep_hours=d.night;e.metricMeta.apple_night_sleep_hours={source:'apple_health',reason:'按睡眠分段识别的主夜间睡眠'};e.healthReceipts.apple_night_sleep_hours=receipt;}if(d.other===0){e.metrics.apple_nap_hours=d.nap;e.metricMeta.apple_nap_hours={source:'apple_health',reason:'按分段识别的白天午睡；0仅指未记录到午睡'};e.healthReceipts.apple_nap_hours=receipt;}e.text+='；【分段识别】主夜间睡眠 '+(d.main?healthFmtHours(d.night):'未识别')+'，白天午睡 '+healthFmtHours(d.nap)+'，其他/待确认 '+healthFmtHours(d.other)+'。分段与日汇总基本一致；分类为时间规则估算，勿与全天或手动午睡叠加。'+(d.main?'夜间记录首末：'+d.main.start+' 至 '+d.main.end+'。':'');}}
+ for(const e of out){if(e?.structured?.kind!=='health_sleep')continue;const v=e.structured,d=healthSleepView(v).verified;e.text=e.text.split('；【分段识别】')[0];for(const k of ['apple_night_sleep_hours','apple_nap_hours']){delete e.metrics[k];delete e.metricMeta[k];delete e.healthReceipts[k];}if(d){const a=e.healthReceipts.apple_sleep_hours,b=v.sleepDetailReceipt,receipt=a&&b?(Date.parse(a)<Date.parse(b)?a:b):null;if(d.main){e.metrics.apple_night_sleep_hours=d.night;e.metricMeta.apple_night_sleep_hours={source:'apple_health',reason:'按睡眠分段识别的主夜间睡眠'};e.healthReceipts.apple_night_sleep_hours=receipt;}if(d.other===0){e.metrics.apple_nap_hours=d.nap;e.metricMeta.apple_nap_hours={source:'apple_health',reason:'按分段识别的白天午睡；0仅指未记录到午睡'};e.healthReceipts.apple_nap_hours=receipt;}e.text+='；【分段识别】主夜间睡眠 '+(d.main?healthFmtHours(d.night):'未识别')+'，白天午睡 '+healthFmtHours(d.nap)+'，其他/待确认 '+healthFmtHours(d.other)+'。分段与日汇总基本一致；分类为时间规则估算，勿与全天或手动午睡叠加。'+(d.main?'夜间记录首末：'+d.main.start+' 至 '+d.main.end+'。':'');}}
  let changed=0;for(const e of out){if(!e||hidden.has(e.id))continue;const old=healthLocalEntry(e.id,e.eventDate);if(old&&JSON.stringify(old.metrics)===JSON.stringify(e.metrics)&&old.text===e.text&&JSON.stringify(old.healthReceipts||{})===JSON.stringify(e.healthReceipts||{})&&JSON.stringify(old.structured)===JSON.stringify(e.structured))continue;await saveEntry(e);changed++;}renderAll();healthRender();return changed;}
 function healthDayAgo(days){const d=new Date();d.setDate(d.getDate()-days);return dateKey(d)}
 async function healthPull(days=14,quiet=false){if(healthBusy||!healthToken()||!await metaGet('health_enabled',false))return;healthBusy=true;healthLastCheck=Date.now();healthPullState='loading';healthRenderHint();if(!quiet)healthShowStatus('正在读取健康数据…');try{let after='',rows=[],lastUpload=null;for(let i=0;i<100;i++){const q=new URLSearchParams({from:healthDayAgo(days),to:localDay(),after});const res=await fetch('/api/health-sync?'+q,{headers:{Authorization:'Bearer '+healthToken()},cache:'no-store'});const data=await res.json();if(!res.ok)throw Error(data.error||'读取失败');rows.push(...data.rows);lastUpload=data.lastUpload;if(!data.next)break;if(i===99)throw Error('数据过多，请缩小日期范围');after=data.next;}if(!await metaGet('health_enabled',false))return;healthLatestUpload=lastUpload;healthPullState='ok';const n=await healthApply(rows);const label=lastUpload?`服务器最近接收 ${new Date(lastUpload).toLocaleString('zh-CN')} · 本次更新 ${n} 条`:'服务器暂无上传数据';await metaSet('health_last_status',label);await metaSet('health_last_upload',lastUpload);healthShowStatus(label);healthRenderHint();}catch(e){healthPullState='error';healthShowStatus('同步未完成：'+e.message+'；原有记录保留。');healthRenderHint()}finally{healthBusy=false}}

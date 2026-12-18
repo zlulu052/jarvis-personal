@@ -1,5 +1,5 @@
-const CACHE='jarvis-v5-7-4-sleep';
-const STATIC=['/','/index.html','/app.css?v=5.7.4','/themes.css?v=5.7.4','/app.js?v=5.7.4','/health-format.js?v=5.7.4','/growth.js?v=5.7.4','/growth.css?v=5.7.4','/health-ui.js?v=5.7.4','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
+const CACHE='jarvis-v5-7-5-sleep-view';
+const STATIC=['/','/index.html','/app.css?v=5.7.5','/themes.css?v=5.7.5','/app.js?v=5.7.5','/health-format.js?v=5.7.5','/growth.js?v=5.7.5','/growth.css?v=5.7.5','/health-ui.js?v=5.7.5','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(STATIC)))});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE)await caches.delete(k);await self.clients.claim()})())});
 self.addEventListener('fetch',e=>{
