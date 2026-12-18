@@ -398,3 +398,44 @@ html[data-theme="light"] #page-ask{--chat-surface:#fff;--chat-bg:#f4f7f5;--chat-
  #page-ask .ask-compose{margin-bottom:8px;}
  body.chat-page-open.chat-keyboard .mobile-nav{display:none;}
 }
+
+/* 5.8 | health checks. Replace the sync caption in place if attention is needed. */
+#healthSummaryStatus[hidden],#healthAttention[hidden]{display:none!important}
+#healthSettings,#healthChecks{--check-ink:var(--warn);min-width:0}
+#healthAttention{--check-ink:var(--warn);display:flex;width:100%;align-items:center;gap:8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:7px 0 6px;min-height:42px;margin:4px 0 0;text-align:left;line-height:1.5;font-size:13px;font-weight:650;color:var(--check-ink);cursor:pointer}
+html[data-theme=light] #healthAttention,html[data-theme=light] #healthChecks{--check-ink:#935713}
+#healthAttention:before{content:"";width:7px;height:7px;background:currentColor;flex:none;border-radius:50%}
+#healthAttentionText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#healthAttentionMore{margin-left:auto;flex:none;font-size:12px}
+#healthChecks{border-block:1px solid var(--line);margin:12px 0;scroll-margin-top:92px;overflow-wrap:anywhere}
+#healthSettings #healthCheckTitle{cursor:pointer;padding:14px 0;color:var(--text);font-size:15px;font-weight:700}
+#healthCheckCount{float:right;color:var(--muted);font-size:12px;font-weight:550;line-height:22px}
+#healthCheckCount.has-issues{color:var(--check-ink)}
+.hc-issue{margin:5px 0 15px;border-left:3px solid var(--check-ink);padding:1px 0 1px 12px;line-height:1.55;font-size:14px}
+.hc-note{border-color:var(--accent)}
+.hc-issue strong{color:var(--text);font-weight:700}
+.hc-issue p,.hc-help,.hc-run small{color:var(--muted);font-size:13px;line-height:1.65;margin:5px 0 0}
+.hc-help{margin:0 0 14px}
+.hc-link{color:var(--accent);background:transparent;border:none;cursor:pointer;min-height:38px;padding:6px 0;font-size:13px;font-weight:700}
+.hc-run{padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
+.hc-run small{display:block;font-size:12px}
+.hc-run div,.hc-head,.hc-counts>div,#healthSettings .hc-limit{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.hc-run span{color:var(--muted)}
+.hc-head{margin:21px 0 11px;font-weight:700;font-size:14px}
+.hc-head small{color:var(--muted);font-weight:400}
+.hc-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:4px -5px 14px}
+.hc-day{display:flex;align-items:center;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums;border:0;color:var(--text);background:transparent;border-radius:10px;font-size:14px;padding:8px 0;cursor:pointer;min-width:0}
+.hc-day:active,.hc-day:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.hc-day i{width:7px;height:7px;border:1px solid var(--muted);border-radius:50%}
+.hc-day small{font-size:10px;line-height:1.4;color:var(--muted)}
+.hc-good i{background:var(--good);border-color:var(--good)}
+.hc-warn i{background:var(--check-ink);border-color:var(--check-ink)}
+.hc-warn small{color:var(--check-ink)}
+.hc-pending i{border-color:var(--accent);background:linear-gradient(90deg,var(--accent) 50%,transparent 50%)}
+.hc-counts{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;padding:12px 0;border-top:1px solid var(--line);font-size:12px;line-height:1.65;color:var(--muted)}
+.hc-counts b{color:var(--text);font-variant-numeric:tabular-nums}
+#healthSettings .hc-limit{border-top:1px solid var(--line);font-size:13px;padding:12px 0;margin:0;color:var(--text)}
+#healthDelay{width:auto;min-width:92px;padding:9px;border-radius:10px;font-size:16px}
+#healthChecks :focus-visible,#healthAttention:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:375px){.hc-calendar{gap:0;margin-inline:-9px}.hc-day small{font-size:9px}.hc-counts{column-gap:14px}}
+@media(min-width:760px){.hc-counts{grid-template-columns:repeat(4,1fr);column-gap:34px}.hc-day small{font-size:12px}}
