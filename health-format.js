@@ -8,12 +8,39 @@
  const qty=(v,unit,max)=>{if(!v||typeof v!=='object')return null;return convert(v.qty,v.units,unit,max)};
  function convert(v,u,target,max){if(typeof v!=='number')return null;u=String(u||'').toLowerCase();let x=v;if(target==='kcal'){if(u==='kj')x/=4.184;else if(u!=='kcal')return null}else if(target==='km'){if(u==='mi')x*=1.609344;else if(u==='m')x/=1000;else if(u!=='km')return null}else if(target==='bpm'||target==='count/min'){if(!['count/min','bpm','beats/min'].includes(u))return null}else if(target==='count'){if(!['count','steps'].includes(u))return null}else if(u!==target)return null;return num(x,max)}
  const row=(id,day,kind,value)=>({id,day,kind,value});
+ // Sleep detail input is a separate unsummarized sleep-only export. Retain only session summaries.
+ const epoch=v=>{const t=stamp(v);return t?Date.parse(t.replace(' ','T').replace(/ ([+-])/,'$1').replace(/([+-]\d\d)(\d\d)$/,'$1:$2')):NaN};
+ const offset=v=>{const m=String(v).match(/([+-])(\d\d):?(\d\d)$/);return m?(m[1]==='-'?-1:1)*(Number(m[2])*60+Number(m[3])):0};
+ const localISO=(t,o)=>new Date(t+o*60000).toISOString().slice(0,19);
+ const sleepKinds={Core:'core',Deep:'deep',REM:'rem',Asleep:'asleep',Awake:'awake'};
+ function splitSegments(points){
+  const seg=[];let skipped=0;
+  for(const x of points){const a=x?.start??x?.startDate??x?.date,b=x?.end??x?.endDate,k=sleepKinds[x?.value],st=epoch(a),en=epoch(b);if(!k){if(!['In Bed','Unspecified'].includes(x?.value))skipped++;continue}if(!Number.isFinite(st)||!Number.isFinite(en)||en<=st||en-st>24*3600000||offset(a)!==offset(b)){skipped++;continue}seg.push({st,en,k,o:offset(a)});}
+  if(seg.length>10000)throw Error('睡眠明细过多，请缩短导出日期范围');
+  const asleep=seg.filter(x=>x.k!=='awake').sort((a,b)=>a.st-b.st||a.en-b.en);const sessions=[];
+  for(const x of asleep){const last=sessions.at(-1);if(!last||x.st-last.en>60*60000){sessions.push({st:x.st,en:x.en,o:x.o,mixed:false,parts:[x]});}else{last.en=Math.max(last.en,x.en);last.mixed||=last.o!==x.o;last.parts.push(x);}}
+  const groups=new Map();
+  for(const z of sessions){const cuts=[...new Set([...z.parts.flatMap(x=>[x.st,x.en]),...seg.filter(x=>x.k==='awake'&&x.st<z.en&&x.en>z.st).flatMap(x=>[Math.max(z.st,x.st),Math.min(z.en,x.en)])])].sort((a,b)=>a-b);const sums={core:0,deep:0,rem:0,asleep:0,awake:0};let conflict=false;
+   for(let i=0;i<cuts.length-1;i++){const a=cuts[i],b=cuts[i+1],ks=new Set(z.parts.filter(x=>x.st<=a&&x.en>=b).map(x=>x.k));if(ks.size){const specific=[...ks].filter(k=>k!=='asleep');const k=specific.length===1?specific[0]:'asleep';if(specific.length>1)conflict=true;sums[k]+=b-a;}else if(seg.some(x=>x.k==='awake'&&x.st<=a&&x.en>=b))sums.awake+=b-a;}
+   const start=localISO(z.st,z.o),end=localISO(z.en,z.o),day=end.slice(0,10),total=(sums.core+sums.deep+sums.rem+sums.asleep)/3600000;const sh=Number(start.slice(11,13))+Number(start.slice(14,16))/60,eh=Number(end.slice(11,13))+Number(end.slice(14,16))/60;
+   const same=start.slice(0,10)===day,night=!z.mixed&&total>=3&&((!same&&sh>=18&&eh<=12)||(same&&sh<6&&eh<=12)),nap=!z.mixed&&same&&sh>=10&&eh<=20&&total<=3;
+   if(!groups.has(day))groups.set(day,[]);groups.get(day).push({start,end,total:Math.round(total*10000)/10000,stages:Object.fromEntries(Object.entries(sums).map(([k,v])=>[k,Math.round(v/3600000*10000)/10000])),class:night?'night':nap?'nap':'other',conflict,mixed:z.mixed});}
+  const rows=[];for(const [day,ss] of groups){if(ss.length>48)continue;const nights=ss.filter(x=>x.class==='night').sort((a,b)=>b.total-a.total);for(const x of nights.slice(1))x.class='other';const total=ss.reduce((a,x)=>a+x.total,0);if(total>24)continue;rows.push(row('sleep-detail:'+day,day,'sleep',{detailVersion:1,total:Math.round(total*10000)/10000,sessions:ss}));}return {rows,skipped};
+ }
+ // Require agreement with the independent daily summary before exposing a split.
+ function verifiedSplit(summary,detail){if(!summary||!detail||detail.detailVersion!==1||!Array.isArray(detail.sessions)||!detail.sessions.length||detail.sessions.length>48||!Number.isFinite(summary.total)||!Number.isFinite(detail.total)||Math.abs(summary.total-detail.total)>0.085)return null;
+  const ss=detail.sessions;if(ss.some(x=>!x||!['night','nap','other'].includes(x.class)||!Number.isFinite(x.total)||x.total<=0||x.total>24||typeof x.start!=='string'||typeof x.end!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(x.start)||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(x.end)||x.mixed))return null;
+  if(Math.abs(ss.reduce((a,x)=>a+x.total,0)-detail.total)>0.01)return null;
+  const st=stamp(summary.start),en=stamp(summary.end);if(!st||!en)return null;const first=ss.map(x=>x.start).sort()[0],last=ss.map(x=>x.end).sort().at(-1);const local=v=>v.slice(0,19).replace(' ','T');if(Math.abs(Date.parse(first+'Z')-Date.parse(local(st)+'Z'))>5*60000||Math.abs(Date.parse(last+'Z')-Date.parse(local(en)+'Z'))>5*60000)return null;
+  const sum=k=>Math.round(ss.filter(x=>x.class===k).reduce((a,x)=>a+x.total,0)*10000)/10000;
+  return {night:sum('night'),nap:sum('nap'),other:sum('other'),main:ss.find(x=>x.class==='night')||null,sessions:ss};
+ }
  function normalize(payload){const data=payload?.data;if(!data||typeof data!=='object'||(!Array.isArray(data.metrics)&&!Array.isArray(data.workouts)))throw Error('需要 Health Auto Export JSON（data.metrics / data.workouts）');const rows=new Map(),ambiguous=new Set();let skipped=0;
  const add=r=>{if(!dayOK(r.day)){skipped++;return}if(rows.has(r.id)&&JSON.stringify(rows.get(r.id).value)!==JSON.stringify(r.value)){ambiguous.add(r.id);return}rows.set(r.id,r)};
- for(const m of data.metrics||[]){if(!m||!Array.isArray(m.data))continue;const key=m.name;if(key!=='sleep_analysis'&&!specs[key])continue;for(const p of m.data){if(!p||typeof p!=='object'){skipped++;continue}const day=dayOf(p.date);if(!day||!/[ T]00:00:00(?:\.0+)?(?: ?[+-]|Z)/.test(p.date)){skipped++;continue}
+ for(const m of data.metrics||[]){if(!m||!Array.isArray(m.data))continue;const key=m.name;if(key!=='sleep_analysis'&&!specs[key])continue;if(key==='sleep_analysis'&&m.data.some(p=>typeof p?.value==='string'&&(p.start||p.startDate))){if(String(m.units).toLowerCase()!=='hr')throw Error('睡眠明细单位须为 hr');if(m.data.some(p=>typeof p?.totalSleep==='number'))throw Error('睡眠汇总和分段须分开上传');const d=splitSegments(m.data);d.rows.forEach(add);skipped+=d.skipped;continue}for(const p of m.data){if(!p||typeof p!=='object'){skipped++;continue}const day=dayOf(p.date);if(!day||!/[ T]00:00:00(?:\.0+)?(?: ?[+-]|Z)/.test(p.date)){skipped++;continue}
  if(key==='sleep_analysis'){const total=num(p.totalSleep,24);if(total===null||String(m.units).toLowerCase()!=='hr'){skipped++;continue}const val={total,asleep:num(p.asleep,24),core:num(p.core,24),deep:num(p.deep,24),rem:num(p.rem,24),awake:num(p.awake,24),start:stamp(p.sleepStart),end:stamp(p.sleepEnd)};add(row('sleep:'+day,day,'sleep',val));continue}
  const [field,,unit,max]=specs[key];const val=convert(key==='heart_rate'?(p.Avg??p.qty):p.qty,m.units,unit,max);if(val===null){skipped++;continue}add(row('metric:'+field+':'+day,day,'metric',{field,val}));}}
  for(const w of data.workouts||[]){if(!w||typeof w!=='object'){skipped++;continue}const start=stamp(w.start),end=stamp(w.end),day=dayOf(w.start),seconds=num(w.duration,86400);if(!start||!end||!day||seconds===null||seconds===0||typeof w.id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(w.id)){skipped++;continue}const val={name:String(w.name||'运动').slice(0,100),start,end,minutes:Math.round(seconds/6)/10,kcal:qty(w.activeEnergyBurned||w.activeEnergy,'kcal',10000),distance:qty(w.distance,'km',300),hr:qty(w.heartRate?.avg||w.avgHeartRate,'bpm',300)};add(row('workout:'+w.id,day,'workout',val));}
  if(ambiguous.size)throw Error('同一天同一指标存在不同数值。请使用按天汇总、统一来源，不要上传多来源拆分或逐小时数据。');return {rows:[...rows.values()],skipped};}
- return {normalize,specs,dayOK};
+ return {normalize,specs,dayOK,verifiedSplit};
 });

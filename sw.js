@@ -1,5 +1,5 @@
-const CACHE='jarvis-v5-7-1-recovery';
-const STATIC=['/','/index.html','/app.css?v=5.7.1','/themes.css?v=5.7.1','/app.js?v=5.7.1','/health-format.js?v=5.7.1','/growth.js?v=5.7.1','/growth.css?v=5.7.1','/health-ui.js?v=5.7.1','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
+const CACHE='jarvis-v5-7-3-chat';
+const STATIC=['/','/index.html','/app.css?v=5.7.3','/themes.css?v=5.7.3','/app.js?v=5.7.3','/health-format.js?v=5.7.3','/growth.js?v=5.7.3','/growth.css?v=5.7.3','/health-ui.js?v=5.7.3','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(STATIC)))});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE)await caches.delete(k);await self.clients.claim()})())});
 self.addEventListener('fetch',e=>{
