@@ -439,3 +439,18 @@ html[data-theme=light] #healthAttention,html[data-theme=light] #healthChecks{--c
 #healthChecks :focus-visible,#healthAttention:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:375px){.hc-calendar{gap:0;margin-inline:-9px}.hc-day small{font-size:9px}.hc-counts{column-gap:14px}}
 @media(min-width:760px){.hc-counts{grid-template-columns:repeat(4,1fr);column-gap:34px}.hc-day small{font-size:12px}}
+
+/* v5.8.2: conversational analysis; typography only, no added dashboard modules */
+.conversational-response{font-size:15px;line-height:1.85;overflow-wrap:anywhere;min-width:0;}
+.conversational-response p{margin:0 0 14px;white-space:pre-wrap;line-height:1.85;}
+.conversational-response .response-opening{font-size:16px;font-weight:500;}
+.conversational-response h3{font-size:16px;line-height:1.5;margin:22px 0 9px;color:inherit;}
+.conversational-response ul,.conversational-response ol{padding-inline-start:1.4em;margin:8px 0 16px;}
+.conversational-response li{padding-inline-start:3px;margin:0 0 9px;white-space:pre-wrap;}
+.response-table-wrap{margin:14px 0 18px;max-width:100%;overflow-x:auto;}
+.response-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:14px;line-height:1.65;}
+.response-table th,.response-table td{text-align:left;vertical-align:top;padding:10px 9px 10px 0;border-bottom:1px solid rgba(128,154,166,.25);white-space:pre-wrap;overflow-wrap:anywhere;}
+.response-table th:first-child,.response-table td:first-child{width:39%;padding-right:14px;}
+.response-table th{font-size:13px;font-weight:650;opacity:.8;}
+.response-uncertainties{font-size:13px;margin:16px 0;}
+.response-uncertainties summary{cursor:pointer;opacity:.8;}

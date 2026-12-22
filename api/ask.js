@@ -10,7 +10,7 @@ const roles={
 };
 function arr(v,n){return Array.isArray(v)?v.slice(0,n):[]}
 function truncate(v,n=500){return String(v??'').slice(0,n)}
-function normalizeAnswer(d,validIds){if(!d||typeof d!=='object'||Array.isArray(d))throw Error('返回内容不是对象');return {...d,need_clarification:Boolean(d.need_clarification),answer:truncate(d.answer,3600),evidence:arr(d.evidence,8).map(x=>truncate(x,700)),alternatives:arr(d.alternatives,5).map(x=>truncate(x,500)),actions:arr(d.actions,5).map(x=>({action:truncate(typeof x==='string'?x:x?.action,600)})),questions:arr(d.questions,3).map(q=>({question:truncate(typeof q==='string'?q:q?.question,400),reason:truncate(q?.reason,300)})),psychology:d.psychology&&typeof d.psychology==='object'?{theory:truncate(d.psychology.theory,150),analysis:truncate(d.psychology.analysis,850),limit:truncate(d.psychology.limit,400)}:null,evidenceRefs:arr(d.evidenceRefs,12).filter(x=>typeof x?.id==='string'&&validIds.has(x.id)).map(x=>({id:x.id,note:truncate(x.note,130)})),caution:truncate(d.caution,600)}}
+function normalizeAnswer(d,validIds){if(!d||typeof d!=='object'||Array.isArray(d))throw Error('返回内容不是对象');return {...d,need_clarification:Boolean(d.need_clarification),answer:truncate(d.answer,3600),presentation:'conversational',behavior_patterns:arr(d.behavior_patterns,6).filter(x=>typeof x?.behavior==='string'&&typeof x?.interpretation==='string'&&x.behavior.trim()&&x.interpretation.trim()).map(x=>({behavior:truncate(x.behavior,400),interpretation:truncate(x.interpretation,700)})),evidence:arr(d.evidence,8).map(x=>truncate(x,700)),alternatives:arr(d.alternatives,5).map(x=>truncate(x,500)),actions:arr(d.actions,5).map(x=>({action:truncate(typeof x==='string'?x:x?.action,600)})),questions:arr(d.questions,3).map(q=>({question:truncate(typeof q==='string'?q:q?.question,400),reason:truncate(q?.reason,300)})),psychology:d.psychology&&typeof d.psychology==='object'?{theory:truncate(d.psychology.theory,150),analysis:truncate(d.psychology.analysis,850),limit:truncate(d.psychology.limit,400)}:null,evidenceRefs:arr(d.evidenceRefs,12).filter(x=>typeof x?.id==='string'&&validIds.has(x.id)).map(x=>({id:x.id,note:truncate(x.note,130)})),caution:truncate(d.caution,600)}}
 
 export default async function handler(req,res){
  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});const key=process.env.OPENAI_API_KEY,base=(process.env.OPENAI_API_BASE||'https://api.openai-proxy.org/v1').replace(/\/$/,''),model=process.env.OPENAI_MODEL;if(!key||!model)return res.status(500).json({error:'服务器 API 配置不完整'});
@@ -21,7 +21,8 @@ Apple 健康 health_coverage 按指标标记：live=当天尚在累计，pending
 
 核心规则：
 - 知道的说清楚；推测的标明推测；不知道的主动问。
-- 若缺少会显著改变结论的事实，need_clarification=true，只问1-3个最关键问题，先不下实质性结论。
+- 优先直接回答用户真正问的事；只有关键事实缺失且无法给出有用的条件性回答或安全建议时，need_clarification=true，只问1-3个必要问题。其他不确定性在回答中简短说明。
+- 像自然聊天而非模板报告：先给直接回应，引用实际行为与感受，解释可能的联系；有多个具体行为时可选 behavior_patterns 对应表。若用户只关心怎么做，优先行动，减少理论。普通记录不强行心理分析。用简洁自然段、短句，避免机械栏目和重复。
 - 关系问题：可以使用依恋理论、边界、沟通模式、认知偏差等框架，但不能诊断依恋类型，不能猜他人真实动机。区分“对方明确说/做了什么”和“用户的解释”。
 - 工作/学习/习惯问题：可用认知负荷、自我效能、执行意图、习惯回路、拖延的情绪调节模型等。
 - 心理学理论是解释框架，不是医学或心理诊断。健康、法律、财务高风险问题要提示专业支持边界。
@@ -33,11 +34,11 @@ Apple 健康 health_coverage 按指标标记：live=当天尚在累计，pending
 
 只返回合法JSON。
 信息不足：{"need_clarification":true,"answer":"说明为什么暂时不能可靠下结论","questions":[{"question":"...","reason":"..."}],"evidence":[],"evidenceRefs":[],"psychology":null,"alternatives":[],"actions":[],"caution":""}
-信息足够：{"need_clarification":false,"answer":"核心回答，150-350字","evidence":["具体记录/趋势依据"],"evidenceRefs":[{"id":"引用记录真实ID","note":"引用理由"}],"psychology":{"theory":"相关理论或概念","analysis":"如何解释用户当前情况","limit":"适用边界"},"alternatives":["其他合理解释"],"actions":[{"action":"可以马上执行的动作"}],"questions":[],"caution":"必要提醒"}`;
+信息足够：{"need_clarification":false,"answer":"直接回应与必要的分析，自然分段，长度随问题变化；不要重复行为表与行动建议","behavior_patterns":[{"behavior":"实际表现","interpretation":"可能反映什么"}],"evidence":["具体记录/趋势依据"],"evidenceRefs":[{"id":"引用记录真实ID","note":"引用理由"}],"psychology":{"theory":"相关理论或概念","analysis":"如何解释用户当前情况","limit":"适用边界"},"alternatives":["其他合理解释"],"actions":[{"action":"可直接执行的具体动作，1-3项；无需建议时留空"}],"questions":[],"caution":"必要提醒"}`;
   const selected=arr(b.selected_evidence,52);const validIds=new Set(selected.map(x=>x.id).filter(id=>typeof id==='string'));
   const kind=roles[b.assistant_kind]?b.assistant_kind:'custom';
   const input=JSON.stringify({assistant_role:kind,assistant_focus:roles[kind],space:b.space||{},question:truncate(b.question,6000),image_context:b.image_context||null,profile:b.profile||{},confirmed_memory:Array.isArray(b.confirmed_memory)?b.confirmed_memory.slice(0,8):[],summaries:arr(b.summaries,3),active_plans:arr(b.active_plans,8),domain_summary:b.domain_summary||{},selected_evidence:selected.map(e=>({...e,text:truncate(e.text,2300),followups:arr(e.followups,10).map(f=>({...f,answer:truncate(f.answer,800)}))})),other_topic_context:arr(b.other_topic_context,5),conversation_history:arr(b.conversation_history,16),web_sources:arr(b.web_sources,6).map((x,i)=>({index:i+1,title:x.title,url:x.url,content:truncate(x.content,650)}))},null,2);
-  const roleInstructions=`\n\n你现在的专业分析视角：${roles[kind]}。不同助理共享同一套个人记录，并从精选证据中查找跨领域影响。domain_summary是全部允许检索记录的汇总，selected_evidence仅是经过筛选的代表性原文。尤其不能把未记录理解成没有发生、把相关性写成因果或把照片估算当准确称重。专业心理理论需要对应具体证据并注明边界。\n优先引用真实记录：当引用原始记录时在结果中增加 evidenceRefs:[{id:\"只能从 selected_evidence 取真实 id\",note:\"这条记录如何支持判断\"}]，不能编造 id。可以给缺信息时的关键追问（1-3个），不要在缺关键事实时强行提出确定结论。`;
+  const roleInstructions=`\n\n你现在的专业分析视角：${roles[kind]}。不同助理共享同一套个人记录，并从精选证据中查找跨领域影响。domain_summary是全部允许检索记录的汇总，selected_evidence仅是经过筛选的代表性原文。尤其不能把未记录理解成没有发生、把相关性写成因果或把照片估算当准确称重。专业心理理论需要对应具体证据并注明边界。\n优先引用真实记录：当引用原始记录时在结果中增加 evidenceRefs:[{id:\"只能从 selected_evidence 取真实 id\",note:\"这条记录如何支持判断\"}]，不能编造 id。可以给缺信息时的关键追问（1-3个），不要在缺关键事实时强行提出确定结论。psychology、alternatives、behavior_patterns、actions 都是可选内容，不要为填满字段而重复或编造。`;
   const r=await fetch(`${base}/responses`,{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({model,instructions:instructions+roleInstructions,input})});const d=await r.json();if(!r.ok)return res.status(r.status).json({error:d?.error?.message||'模型调用失败'});try{return res.status(200).json(normalizeAnswer(parse(outText(d)),validIds))}catch{return res.status(500).json({error:'Jarvis 问答结构解析失败，请重试'})}
  }catch(e){return res.status(500).json({error:String(e?.message||e)})}
 }
