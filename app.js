@@ -257,7 +257,7 @@ async function submitPending(){
 }
 
 function setStatus(sel,text,type=''){const el=$(sel);if(!el)return;el.textContent=text;el.className=`status-line ${type==='error'?'error-text':type==='success'?'success-text':''}`}
-function navigate(page){closeAskPanel(false);currentPage=page;document.body.classList.toggle('chat-page-open',page==='ask');if(page==='ask')requestAnimationFrame(sizeAskWorkspace);$$('.page').forEach(p=>p.classList.toggle('active',p.id===`page-${page}`));$$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));window.scrollTo({top:0,behavior:'smooth'});if(page==='insights'){renderInsights();growthRender();}if(page==='records')renderRecords();if(page==='settings')renderSettings();if(page==='plans'){renderPlans();growthRenderExperiments();}if(page==='ask')renderAsk()}
+function navigate(page){if(askBusy&&page!=='ask'){setStatus('#askStatus','识别或分析正在进行，请等待完成或暂停图片识别。');return}closeAskPanel(false);currentPage=page;document.body.classList.toggle('chat-page-open',page==='ask');if(page==='ask')requestAnimationFrame(sizeAskWorkspace);$$('.page').forEach(p=>p.classList.toggle('active',p.id===`page-${page}`));$$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));window.scrollTo({top:0,behavior:'smooth'});if(page==='insights'){renderInsights();growthRender();}if(page==='records')renderRecords();if(page==='settings')renderSettings();if(page==='plans'){renderPlans();growthRenderExperiments();}if(page==='ask')renderAsk()}
 function openModal(id){$('#'+id).classList.remove('hidden')}
 function closeModal(id){$('#'+id).classList.add('hidden')}
 
@@ -510,7 +510,7 @@ function renderSummaries(){const el=$('#summaryList');el.innerHTML=state.summari
 async function updateSummary(days){const arr=state.entries.filter(e=>(Date.now()-new Date(e.createdAt))/86400000<=days);if(!arr.length){setStatus('#summaryStatus','这个时间范围还没有记录。');return}setStatus('#summaryStatus',`正在整理最近 ${days} 天的长期记忆…`);try{const d=await api('/api/summarize',{profile:state.profile,days,entries:serializeEntries(arr.filter(e=>!e.healthImported||Object.keys(e.metrics||{}).every(k=>healthMetricEligible(e,k))).slice(-350)),plans:activePlansForAI()});const s={days,updatedAt:nowISO(),...d};await dbPut('summaries',s);const i=state.summaries.findIndex(x=>x.days===days);if(i>=0)state.summaries[i]=s;else state.summaries.push(s);renderSummaries();setStatus('#summaryStatus','阶段总结已更新。','success')}catch(e){setStatus('#summaryStatus',e.message,'error')}}
 
 async function exportData(){const data=await collectBackup();const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`jarvis-v5-2-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);setStatus('#backupStatus','备份文件已生成。iPhone 可选择保存到“文件 → 我的 iPhone”。','success')}
-async function collectBackup(){return{version:'5.8.2',exportedAt:nowISO(),profile:state.profile,pending:state.pending,entries:state.entries,plans:state.plans,summaries:state.summaries,tags:state.tags,feedback:state.feedback,spaces:state.spaces,conversations:state.conversations,topics:state.topics,insightReports:state.insightReports,actionExperiments:state.actionExperiments,growth:state.growth}}
+async function collectBackup(){return{version:'5.9.0',exportedAt:nowISO(),profile:state.profile,pending:state.pending,entries:state.entries,plans:state.plans,summaries:state.summaries,tags:state.tags,feedback:state.feedback,spaces:state.spaces,conversations:state.conversations,topics:state.topics,insightReports:state.insightReports,actionExperiments:state.actionExperiments,growth:state.growth}}
 async function applyBackupData(d){if(!Array.isArray(d.entries))throw new Error('备份格式不正确');for(const s of ['entries','plans','summaries','tags','feedback','spaces','conversations','topics','insightReports','actionExperiments'])await dbClear(s);for(const x of d.entries||[])await dbPut('entries',x);for(const x of d.plans||[])await dbPut('plans',x);for(const x of d.summaries||[])await dbPut('summaries',x);for(const x of d.tags?.length?d.tags:DEFAULT_TAGS)await dbPut('tags',x);for(const x of d.feedback||[])await dbPut('feedback',x);for(const x of d.spaces||[])await dbPut('spaces',x);for(const x of d.conversations||[])await dbPut('conversations',x);for(const x of d.topics||[])await dbPut('topics',x);for(const x of d.insightReports||[])await dbPut('insightReports',x);for(const x of d.actionExperiments||[])await dbPut('actionExperiments',x);if(!(d.spaces||[]).length)await seedSpaces();await metaSet('profile',d.profile||{});await metaSet('pending',d.pending||null);await metaSet('growth_v57',d.growth||growthDefaults());await loadState();await migrateLegacyTopics();selectedTopicId=null;growthReportId=null;if($('#growthReportContent'))$('#growthReportContent').innerHTML='';renderAll();growthInit()}
 async function importData(file){const d=JSON.parse(await file.text());await applyBackupData(d);setStatus('#backupStatus','备份已导入。','success')}
 async function createSnapshot(auto=false){const data=await collectBackup(),snap={id:uid(),createdAt:nowISO(),auto,data};await dbPut('snapshots',snap);let all=(await dbGetAll('snapshots')).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));for(const x of all.slice(10))await dbDelete('snapshots',x.id);await metaSet('last_snapshot_at',snap.createdAt);if(!auto)setStatus('#backupStatus','已在手机本地创建恢复点。','success')}
@@ -652,6 +652,7 @@ function assistantContext(space,question,includePrivate=false,includeOtherTopics
  if(includeOtherTopics){for(const t of state.topics.filter(t=>t.spaceId!==space.id).sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt))){
    if(!allowed&&t.spaceId==='relationship')continue;
    const msgs=state.conversations.filter(m=>topicIdForMessage(m)===t.id);
+   if(msgs.some(m=>m.imageBatch))continue; // Image-derived private topics are never cross-topic summaries.
    const last=msgs.filter(m=>m.role==='assistant').at(-1);if(!last)continue;
    other.push({assistant:state.spaces.find(s=>s.id===t.spaceId)?.name||'其他专题',title:t.title,summary:String(last.data?.answer||last.text||'').slice(0,350)});
    if(other.length>=5)break;
@@ -688,40 +689,59 @@ function renderAsk(){if(!$('#askSpaceList')||!state.spaces.length)return;const s
  const thread=$('#askThread');const signature=JSON.stringify([sp.id,topic?.id,msgs.map(m=>m.id)]);
  if(thread.dataset.signature!==signature){thread.dataset.signature=signature;const examples=expert?.examples||['针对我的长期记录，帮我做具体分析。'];thread.innerHTML=msgs.length?msgs.map(renderChatMessage).join(''):`<div class="chat-welcome"><div class="chat-welcome-orb" aria-hidden="true">${expert?.icon||'◇'}</div><h1>今天想聊什么？</h1><p>${escapeHTML(expert?.subtitle||sp.description||'结合你的个人记录与长期记忆')}</p><div class="chat-suggestions">${examples.slice(0,3).map(q=>`<button type="button" class="assistant-example">${escapeHTML(q)}</button>`).join('')}</div></div>`;
  thread.querySelectorAll('.assistant-example').forEach(btn=>btn.onclick=()=>{if(askBusy)return;$('#askText').value=btn.textContent;$('#askText').focus();resizeAskInput()});
- thread.querySelectorAll('.ask-record-reference').forEach(b=>b.onclick=()=>openRecordDetail(b.dataset.record));thread.scrollTop=thread.scrollHeight;}
+ thread.querySelectorAll('.ask-record-reference').forEach(b=>b.onclick=()=>openRecordDetail(b.dataset.record));
+ thread.querySelectorAll('[data-ask-note]').forEach(b=>b.onclick=()=>askUpdateArchive(b.dataset.askNote,'note'));
+ thread.querySelectorAll('[data-ask-delete]').forEach(b=>b.onclick=()=>askUpdateArchive(b.dataset.askDelete,'delete'));thread.scrollTop=thread.scrollHeight;}
  updateAskControls();
- renderImagePreview('ask')
 }
-function renderChatMessage(m){if(m.role==='user')return `<div class="chat-row user"><div class="chat-bubble user-bubble">${m.imageThumb?`<img class="chat-image" src="${m.imageThumb}" alt="提问图片">`:''}<p>${escapeHTML(m.text)}</p></div></div>`;
+function renderChatMessage(m){if(m.role==='user')return `<div class="chat-row user"><div class="chat-bubble user-bubble">${m.imageThumb?`<img class="chat-image" src="${m.imageThumb}" alt="提问图片">`:''}<p>${escapeHTML(m.text)}</p>${m.imageBatch?askArchiveHTML(m):''}</div></div>`;
  const d=m.data||{};
  if(d.need_clarification)return `<div class="chat-row assistant"><div class="chat-bubble"><div class="eyebrow">Jarvis · 需要补充</div>${d.answer?`<p>${escapeHTML(d.answer)}</p>`:''}${(d.questions||[]).map((q,i)=>`<div class="clarify-q"><b>${i+1}. ${escapeHTML(q.question||q)}</b>${q.reason?`<small>${escapeHTML(q.reason)}</small>`:''}</div>`).join('')}</div></div>`;
  const sources=Array.isArray(m.webSources)?m.webSources:[];
  return `<div class="chat-row assistant"><div class="chat-bubble"><div class="eyebrow">JARVIS ${sources.length?'· 已联网检索':''}</div>${d.answer?`<p class="chat-answer">${escapeHTML(d.answer)}</p>`:''}${d.presentation==='conversational'?`<div class="conversational-response">${renderBehaviorPatterns(d.behavior_patterns)}${renderResponseList(d.actions,true)?`<h3>你可以怎么做</h3>${renderResponseList(d.actions,true)}`:''}</div>`:''}${sources.length?`<details class="chat-web-sources"><summary>本次网络来源 · ${sources.length} 条（点开核对）</summary><ol>${sources.map((x,i)=>{const url=safeWebUrl(x.url);return url?`<li><a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">[${i+1}] ${escapeHTML(x.title||url)}</a></li>`:''}).join('')}</ol><small>检索结果是网页摘要，不代表已经逐字核验全文；回答中的 [序号] 对应这里的来源。</small></details>`:''}${d.evidence?.length?`<details><summary>我为什么这样判断</summary><ul>${d.evidence.map(x=>`<li>${escapeHTML(x)}</li>`).join('')}</ul></details>`:''}${d.evidenceRefs?.length?`<details class="ask-references"><summary>查看引用的原始记录（${d.evidenceRefs.length}）</summary>${d.evidenceRefs.map(x=>`<button type="button" class="ask-record-reference" data-record="${escapeHTML(x.id)}">${escapeHTML(x.note||'查看原始记录')} →</button>`).join('')}</details>`:''}${d.psychology?`<details class="chat-theory"><summary>${escapeHTML(d.psychology.theory||'心理学视角')}</summary><p>${escapeHTML(d.psychology.analysis||'')}</p>${d.psychology.limit?`<small>${escapeHTML(d.psychology.limit)}</small>`:''}</details>`:''}${d.alternatives?.length?`<details><summary>其他可能性</summary><ul>${d.alternatives.map(x=>`<li>${escapeHTML(x)}</li>`).join('')}</ul></details>`:''}${d.presentation!=='conversational'&&d.actions?.length?`<details class="chat-actions"><summary>具体可做的事（${d.actions.length}）</summary><ol>${d.actions.map(x=>`<li>${escapeHTML(typeof x==='string'?x:x.action||'')}</li>`).join('')}</ol></details>`:''}${d.caution?`<details><summary>注意事项</summary><small class="chat-caution">${escapeHTML(d.caution)}</small></details>`:''}</div></div>`
 }
 async function createSpace(){if(askBusy||!mayLeaveAskDraft())return;const name=prompt('专题名称：例如 公务员考试、减脂、工作发展');if(!name?.trim())return;const tagText=prompt('优先关联哪些现有标签？可留空；多个用逗号分隔。','');const names=(tagText||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean),tagIds=tagIdsFromNames(names);const sp={id:`space-${uid()}`,name:name.trim(),system:false,tagIds,description:tagIds.length?`优先读取：${tagIds.map(tagName).join('、')}`:'根据专题名称和问题自动检索相关记录',createdAt:nowISO()};await saveSpace(sp);resetAskDraft();selectedSpaceId=sp.id;selectedTopicId=null;closeAskPanel();renderAsk()}
-async function askJarvis(){const question=$('#askText').value.trim();if((!question&&!askImage)||askBusy)return;const sp=currentSpace();if(!sp)return;
- askBusy=true;closeAskPanel(false);$('#askText').blur();updateAskControls();const activeTopic=currentTopic();const searchOn=$('#askWebToggle').checked;$('#askSendBtn').disabled=true;$('#askNewTopicBtn').disabled=true;
- setStatus('#askStatus',searchOn?'正在联网查找来源…':'正在查找相关记录并分析…');
- let persistedMsg=null;let createdTopic=null;
+async function askJarvis(){
+ const question=$('#askText').value.trim(),hasImages=askBatchHasImages();
+ if((!question&&!hasImages)||askBusy)return;const sp=currentSpace();if(!sp)return;
+ askBusy=true;closeAskPanel(false);$('#askText').blur();updateAskControls();
+ const activeTopic=currentTopic(),searchOn=$('#askWebToggle').checked;
+ let persistedMsg=null,persistedAnswer=null,createdTopic=null;
  try{
+  if(hasImages){await askProcessImages();}
+  const vision=hasImages?askImageContext():null;
+  const text=question||(askImagesMode==='chat'?'请根据这些聊天截图分析实际沟通情况、可能的解释和下一步建议。':'请结合这些图片分析可见内容。');
   let webSources=[];
-  if(searchOn){if(!webSearchAvailable)throw new Error('联网搜索尚未启用。请先在私人版 Vercel → Environment Variables 添加 TAVILY_API_KEY 并重新部署。');if(!question)throw new Error('联网搜索需要输入查询文字。');const sd=await api('/api/web-search',{query:question.slice(0,300)});webSources=Array.isArray(sd.results)?sd.results:[];if(!webSources.length)throw new Error('本次没有找到可核实的网页结果，请修改关键词再试。');}
-  let vision=askImage?.vision||null;if(askImage&&!vision)vision=await recognizeImage('ask');
-  let topic=activeTopic;
-  if(!topic){topic={id:`topic-${uid()}`,spaceId:sp.id,title:(question||vision?.summary||'图片分析').replace(/\s+/g,' ').slice(0,32),summary:'',createdAt:nowISO(),updatedAt:nowISO()};await saveTopic(topic);createdTopic=topic;selectedTopicId=topic.id;}
-  const text=question||'请分析这张图片。';const selectedContext=assistantContext(sp,`${text} ${vision?.summary||''}`,$('#askPrivateContext').checked,$('#askOtherTopics').checked);
-  // History is scoped to the current topic, never to all questions under the same space.
-  const history=state.conversations.filter(m=>topicIdForMessage(m)===topic.id).slice(-16).map(m=>({role:m.role,text:m.text,data:m.role==='assistant'?m.data:null}));
-  const userMsg={id:uid(),spaceId:sp.id,topicId:topic.id,role:'user',text,imageThumb:askImage?.dataUrl||null,image_context:vision||null,createdAt:nowISO()};
-  await saveConversation(userMsg);persistedMsg=userMsg;renderAsk();
-  setStatus('#askStatus',webSources.length?'已找到网络来源，正在结合你的记录分析…':'正在结合你的记录分析…');
-  const d=await api('/api/ask',{assistant_kind:expertKind(sp),space:{name:sp.name,description:sp.description,tag_names:(sp.tagIds||[]).map(tagName)},question:text,confirmed_memory:growthMemoriesForAI(text),image_context:vision,profile:selectedContext.allowed?state.profile:{goals:state.profile?.goals,job:state.profile?.job,schedule:state.profile?.schedule},summaries:selectedContext.allowed?state.summaries.slice(-3):[],active_plans:assistantPlans(selectedContext.allowed),selected_evidence:serializeEntries(selectedContext.selection).map((e,i)=>({...e,id:selectedContext.selection[i].id})),domain_summary:selectedContext.domainSummary,other_topic_context:selectedContext.other,conversation_history:history,web_sources:webSources});
-  await saveConversation({id:uid(),spaceId:sp.id,topicId:topic.id,role:'assistant',text:d.answer||'',data:d,webSources,createdAt:nowISO()});
+  if(searchOn){
+   setStatus('#askStatus','正在联网查找来源…');
+   if(!webSearchAvailable)throw Error('联网搜索尚未配置。请在 Vercel 配置 TAVILY_API_KEY，或关闭联网搜索。');
+   if(!question)throw Error('联网搜索需要输入查询文字。');
+   const sd=await api('/api/web-search',{query:question.slice(0,300)});webSources=Array.isArray(sd.results)?sd.results:[];
+   if(!webSources.length)throw Error('本次没有找到可核实的网页结果，请修改关键词或关闭联网搜索。');
+  }
+  const topic=activeTopic||{id:`topic-${uid()}`,spaceId:sp.id,title:(question||(vision?.mode==='chat'?'聊天截图分析':'图片分析')).replace(/\s+/g,' ').slice(0,32),summary:'',createdAt:nowISO(),updatedAt:nowISO()};
+  const oldMessages=state.conversations.filter(m=>topicIdForMessage(m)===topic.id);
+  const archive=askPriorImageContext(oldMessages,vision);
+  const history=oldMessages.slice(-16).map(m=>({role:m.role,text:m.text,data:m.role==='assistant'?m.data:null}));
+  const selectedContext=assistantContext(sp,text,$('#askPrivateContext').checked,$('#askOtherTopics').checked);
+  const selection=vision||archive.included.length?selectedContext.selection.slice(0,16):selectedContext.selection;
+  const imageNotice=archive.omitted.length?'（有 '+archive.omitted.length+' 批较早资料超出本次上下文容量）':'';
+  setStatus('#askStatus',(vision?'图片识别完成，正在综合分析…':'正在结合你的记录分析…')+imageNotice);
+  const d=await api('/api/ask',{assistant_kind:expertKind(sp),space:{name:sp.name,description:sp.description,tag_names:(sp.tagIds||[]).map(tagName)},question:text,confirmed_memory:growthMemoriesForAI(text),image_context:vision,image_history:archive.included,image_history_omitted:archive.omitted.length,profile:selectedContext.allowed?state.profile:{goals:state.profile?.goals,job:state.profile?.job,schedule:state.profile?.schedule},summaries:selectedContext.allowed?state.summaries.slice(-3):[],active_plans:assistantPlans(selectedContext.allowed),selected_evidence:serializeEntries(selection).map((e,i)=>({...e,id:selection[i].id})),domain_summary:selectedContext.domainSummary,other_topic_context:selectedContext.other,conversation_history:history,web_sources:webSources});
+  // No files or base64 encoded images written to history. Explicit opt-in for OCR text.
+  const imageBatch=vision?{count:vision.count,mode:vision.mode,...(askArchiveDraft?{context:vision,confirmedNote:'',suggestedNote:d.image_memory_candidate||''}:{})}:null;
+  if(!activeTopic){await saveTopic(topic);createdTopic=topic;selectedTopicId=topic.id;}
+  const userMsg={id:uid(),spaceId:sp.id,topicId:topic.id,role:'user',text,imageBatch,createdAt:nowISO()};
+  await saveConversation(userMsg);persistedMsg=userMsg;
+  const answer={id:uid(),spaceId:sp.id,topicId:topic.id,role:'assistant',text:d.answer||'',data:d,webSources,createdAt:nowISO()};
+  // Candidate memory is kept only with an opted-in archive, not in the assistant message.
+  delete answer.data.image_memory_candidate;
+  await saveConversation(answer);persistedAnswer=answer;
   topic.summary=(d.answer||d.questions?.[0]?.question||'').slice(0,100);await saveTopic(topic);
-  resetAskDraft();renderAsk();setStatus('#askStatus',d.need_clarification?'Jarvis 需要补充信息，请在当前话题继续回答。':'已保存至当前话题。','success');
+  resetAskDraft();renderAsk();
+  setStatus('#askStatus',(d.need_clarification?'Jarvis 需要补充信息，请继续回答。':imageBatch?.context?'已保存识别文字，可在当前话题继续追问。':'已保存问答至当前话题。')+imageNotice,'success');
  }catch(e){
-  // Keep the question editable on failure, without leaving a duplicate unanswered message.
-  if(persistedMsg){await dbDelete('conversations',persistedMsg.id);state.conversations=state.conversations.filter(m=>m.id!==persistedMsg.id)}
+  for(const msg of [persistedAnswer,persistedMsg].filter(Boolean)){await dbDelete('conversations',msg.id);state.conversations=state.conversations.filter(m=>m.id!==msg.id)}
   if(createdTopic){await dbDelete('topics',createdTopic.id);state.topics=state.topics.filter(t=>t.id!==createdTopic.id);selectedTopicId=null}
   renderAsk();setStatus('#askStatus',e.message,'error')
  }finally{askBusy=false;updateAskControls();resizeAskInput()}
@@ -981,17 +1001,17 @@ let askPanelTrigger=null;
 function sizeAskWorkspace(){if(currentPage!=='ask')return;const vv=window.visualViewport;const height=vv?.height||window.innerHeight;const keyboard=window.innerHeight-height>140;document.body.classList.toggle('chat-keyboard',keyboard);const nav=$('.mobile-nav');const navHeight=keyboard?0:(nav?.getBoundingClientRect().height||0);const root=$('#page-ask');root.style.setProperty('--chat-viewport',height+'px');root.style.setProperty('--chat-nav-height',navHeight+'px');root.style.setProperty('--chat-desktop-height',Math.max(360,window.innerHeight-root.getBoundingClientRect().top-16)+'px');}
 function openAskPanel(which,trigger){if(askBusy)return;$('#askText').blur();closeAskPanel(false);askPanelTrigger=trigger;$('#askOverlay').classList.remove('hidden');$('#ask'+which+'Panel').classList.remove('hidden');trigger.setAttribute('aria-expanded','true');$('#ask'+which+'Panel').querySelector('[data-ask-dismiss]').focus();}
 function closeAskPanel(restore=true){const overlay=$('#askOverlay');if(!overlay)return;overlay.classList.add('hidden');overlay.querySelectorAll('.chat-sheet').forEach(e=>e.classList.add('hidden'));if(askPanelTrigger){askPanelTrigger.setAttribute('aria-expanded','false');if(restore&&currentPage==='ask')askPanelTrigger.focus();askPanelTrigger=null;}}
-function mayLeaveAskDraft(){return !($('#askText').value.trim()||askImage)||confirm('切换后将清除尚未发送的问题和图片，继续吗？')}
+function mayLeaveAskDraft(){return !($('#askText').value.trim()||askBatchHasImages())||confirm('切换后将清除尚未发送的问题和图片，继续吗？')}
 function resizeAskInput(){const t=$('#askText');t.style.height='auto';t.style.height=Math.min(116,Math.max(48,t.scrollHeight))+'px'}
-function resetAskDraft(){ $('#askText').value='';['askPrivateContext','askOtherTopics','askWebToggle'].forEach(id=>$('#'+id).checked=false);clearImageState('ask');$('#askImageInput').value='';setStatus('#askStatus','');resizeAskInput();updateAskControls();}
-function updateAskControls(){const options=['askPrivateContext','askOtherTopics','askWebToggle'];$('#askOptionDot').classList.toggle('hidden',!options.some(id=>$('#'+id).checked));['askSendBtn','askNewTopicBtn','askAssistantToggle','askHistoryToggle','askOptionsToggle','askImageBtn','askText',...options].forEach(id=>$('#'+id).disabled=askBusy);}
+function resetAskDraft(){ $('#askText').value='';['askPrivateContext','askOtherTopics','askWebToggle'].forEach(id=>$('#'+id).checked=false);askClearBatch();$('#askImageInput').value='';setStatus('#askStatus','');resizeAskInput();updateAskControls();}
+function updateAskControls(){const options=['askPrivateContext','askOtherTopics','askWebToggle'];$('#askOptionDot').classList.toggle('hidden',!options.some(id=>$('#'+id).checked));['askSendBtn','askNewTopicBtn','askAssistantToggle','askHistoryToggle','askOptionsToggle','askImageBtn','askText',...options].forEach(id=>$('#'+id).disabled=askBusy);renderAskImages();if(!askBusy&&askBatchHasImages())askPrepareThumbs();}
 function bindAskWorkspace(){
- $('#askImageBtn').onclick=()=>$('#askImageInput').click();$('#askImageInput').onchange=e=>chooseImage('ask',e.target.files[0]);$('#askSendBtn').onclick=askJarvis;$('#newSpaceBtn').onclick=createSpace;$('#clearAskBtn').onclick=clearAsk;$('#askNewTopicBtn').onclick=startNewTopic;
+ $('#askImageBtn').onclick=()=>$('#askImageInput').click();$('#askImageInput').onchange=e=>{askChooseImages(e.target.files);e.target.value='';};$('#askSendBtn').onclick=askJarvis;$('#newSpaceBtn').onclick=createSpace;$('#clearAskBtn').onclick=clearAsk;$('#askNewTopicBtn').onclick=startNewTopic;
  [['History','askHistoryToggle'],['Assistant','askAssistantToggle'],['Options','askOptionsToggle']].forEach(([which,id])=>$('#'+id).onclick=()=>openAskPanel(which,$('#'+id)));
  $$('[data-ask-dismiss]').forEach(e=>e.onclick=()=>closeAskPanel());$('#askOverlayDismiss').onclick=()=>closeAskPanel();
  ['#askPrivateContext','#askOtherTopics'].forEach(id=>$(id).onchange=renderAsk);$('#askWebToggle').onchange=updateAskControls;
  $('#askText').addEventListener('input',()=>{resizeAskInput();$('#askEvidencePreview').textContent='发送提问时，将按问题匹配相关历史（最多52条原文），并汇总其他可用记录。'});
- document.addEventListener('keydown',e=>{if(currentPage!=='ask'||$('#askOverlay').classList.contains('hidden'))return;if(e.key==='Escape'){e.preventDefault();closeAskPanel()}if(e.key==='Tab'){const panel=$('#askOverlay .chat-sheet:not(.hidden)');const focusable=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(el=>el.getClientRects().length);if(!focusable.length)return;const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&(document.activeElement===first||!panel.contains(document.activeElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!panel.contains(document.activeElement))){e.preventDefault();first.focus()}}});
+ document.addEventListener('keydown',e=>{if(currentPage!=='ask'||$('#askOverlay').classList.contains('hidden'))return;if(e.key==='Escape'){e.preventDefault();closeAskPanel()}if(e.key==='Tab'){const panel=$('#askOverlay .chat-sheet:not(.hidden)');const focusable=[...panel.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')].filter(el=>el.getClientRects().length);if(!focusable.length)return;const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&(document.activeElement===first||!panel.contains(document.activeElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!panel.contains(document.activeElement))){e.preventDefault();first.focus()}}});
  window.addEventListener('resize',sizeAskWorkspace);window.visualViewport?.addEventListener('resize',sizeAskWorkspace);resizeAskInput();
 }
 

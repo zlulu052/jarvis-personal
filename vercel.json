@@ -26,6 +26,9 @@
     },
     "api/health-sync.js": {
       "maxDuration": 60
+    },
+    "api/ask-images.js": {
+      "maxDuration": 60
     }
   },
   "headers": [
@@ -76,6 +79,15 @@
     },
     {
       "source": "/health-checks.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/ask-images.js",
       "headers": [
         {
           "key": "Cache-Control",
